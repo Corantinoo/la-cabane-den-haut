@@ -1,0 +1,15 @@
+name: relief
+on: { push: { branches: [donnees-relief], paths: [outils/grille.py, .github/workflows/relief.yml] } }
+permissions: { contents: write }
+jobs:
+  grille:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install numpy pillow
+      - run: python outils/grille.py
+      - run: |
+          git config user.name "Claude"; git config user.email "noreply@anthropic.com"
+          git add grille.npz && git commit -m "Grille d'altitudes SRTM des Pyrénées" && git push
