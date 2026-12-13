@@ -109,14 +109,15 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--grille", default=str(ICI / "grille.npz"))
     ap.add_argument("--bandes", type=int, default=48)
-    ap.add_argument("--colonnes", type=int, default=1400)
+    ap.add_argument("--colonnes", type=int, default=1600)
+    ap.add_argument("--marge", type=float, default=40, help="km de mer de chaque côté")
     ap.add_argument("--vmin", type=float, default=-55, help="arrière (côté espagnol), km")
     ap.add_argument("--vmax", type=float, default=45, help="avant (piémont français), km")
     ap.add_argument("--sortie", default=str(ICI / "pyrenees.json"))
     a = ap.parse_args()
     alt = Grille(a.grille)
     R = Repere()
-    us = np.linspace(0, R.L, a.colonnes)
+    us = np.linspace(-a.marge, R.L + a.marge, a.colonnes)   # on déborde sur l'océan et la Méditerranée
     bords = np.linspace(a.vmin, a.vmax, a.bandes + 1)
     pas_v = 0.25  # km : finesse d'échantillonnage dans chaque bande
     couches = []
@@ -140,7 +141,7 @@ def main():
             if c.get("lat") is None: continue
             u, v = R.uv(c["lng"], c["lat"])
             cab.append({"id": c["id"], "nom": c["nom"], "u": round(float(u), 2), "v": round(float(v), 2), "alt": c.get("alt"), "statut": c.get("statut")})
-    json.dump({"longueur_km": round(R.L, 1), "colonnes": a.colonnes, "bandes": [round(float(b), 2) for b in bords],
+    json.dump({"longueur_km": round(R.L, 1), "u0": -a.marge, "u1": round(R.L + a.marge, 2), "colonnes": a.colonnes, "bandes": [round(float(b), 2) for b in bords],
                "couches": couches, "sommets": sommets, "cabanes": cab}, open(a.sortie, "w"), separators=(",", ":"))
     print("écrit", a.sortie, f"{R.L:.0f} km", file=sys.stderr)
     for s in sommets:

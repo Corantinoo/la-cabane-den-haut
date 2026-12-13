@@ -35,33 +35,48 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);font-family:
 .panneau .sep{width:1px;background:rgba(35,57,45,.2);margin:2px 2px}
 .prov{position:fixed;right:10px;bottom:30px;font:700 11px "Nunito Sans";background:#B5751F;color:#fff;border-radius:99px;padding:4px 9px}
 @media (max-width:719px){.echelle span:nth-child(2){display:none}.panneau{top:auto;bottom:104px;flex-wrap:nowrap}}
+.heure{position:fixed;right:clamp(20px,4vw,56px);top:clamp(70px,12vh,120px);text-align:right;pointer-events:none;opacity:0;animation:monte 1s 1.8s forwards;color:var(--forest)}
+.heure b{display:block;font:italic 400 clamp(34px,4vw,54px)/1 Fraunces,serif;letter-spacing:-.01em}
+.heure span{display:block;margin-top:6px;font:italic 400 17px Fraunces,serif}
+.heure small{display:block;margin-top:4px;font:700 11px "Nunito Sans";letter-spacing:.12em;text-transform:uppercase;opacity:.75}
+.nuit .heure{color:#F4EDDF}
+.indice{position:fixed;left:50%;bottom:40px;transform:translateX(-50%);font:700 11px "Nunito Sans";letter-spacing:.14em;text-transform:uppercase;color:#F4EDDF;opacity:0;animation:monte 1s 4s forwards, part 1s 10s forwards}
+@keyframes part{to{opacity:0}}
+@media (max-width:719px){.heure{left:0;right:0;top:252px;text-align:center}.heure b{font-size:30px;display:inline}.heure span{display:inline;margin-left:8px;font-size:15px}.heure small{font-size:10px}.indice{display:none}}
 </style>
 </head>
 <body>
 <canvas id="relief" aria-hidden="true"></canvas>
-<div class="panneau" role="toolbar" aria-label="Comparer les pistes">
-  <button data-moment="aube">Aube</button><button data-moment="jour">Jour</button><button data-moment="couchant">Couchant</button><button data-moment="nuit">Nuit</button>
+<div class="panneau" role="toolbar" aria-label="Aperçu (pour comparer, pas sur le site)">
+  <button data-h="now" aria-pressed="true">Maintenant</button><button data-h="7.9">Aube</button><button data-h="13">Jour</button><button data-h="17.2">Couchant</button><button data-h="23">Nuit</button>
   <span class="sep"></span>
-  <button id="rejouer">Rejouer</button>
+  <button data-m="0">Janv.</button><button data-m="4">Mai</button><button data-m="7">Août</button><button data-m="10">Nov.</button>
+  <span class="sep"></span><button id="rejouer">Rejouer</button>
 </div>
-<header class="titre">
+<header class="titre" data-evite>
   <h1>les cabanes<br><i>d'en haut</i></h1>
   <p>Les cabanes et refuges des Pyrénées qui valent la montée, de l'Atlantique à la Méditerranée.</p>
 </header>
-<div class="entrer"><button class="btn" id="go">Entrer sur la carte</button><button class="btn clair" type="button">Le coin culture</button></div>
-<div class="echelle" aria-hidden="true"><span>Atlantique</span><span>438 km de crêtes · 72 cabanes</span><span>Méditerranée</span></div>
+<div class="entrer" data-evite><button class="btn" id="go">Entrer sur la carte</button><button class="btn clair" type="button">Le coin culture</button></div>
+<div class="echelle" aria-hidden="true"><span>← Méditerranée</span><span>438 km de crêtes · 72 cabanes</span><span>Atlantique →</span></div>
+<div class="heure" aria-live="off" data-evite><b id="hH"></b><span id="hM"></span><small id="hD"></small></div>
+<div class="indice" aria-hidden="true">Fais glisser pour longer la chaîne</div>
 <div id="bulle" hidden></div>
 <!--@@PROV@@-->
 <script>window.RELIEF = /*@@RELIEF@@*/;</script>
 <script>/*@@JS@@*/</script>
 <script>
 const $$ = s => document.querySelectorAll(s);
-function maj(){ const m = Accueil.momentActuel; $$("[data-moment]").forEach(b => b.setAttribute("aria-pressed", b.dataset.moment === m)); document.body.classList.toggle("nuit", m === "nuit"); }
-$$("[data-mode]").forEach(b => b.onclick = () => { Accueil.mode(b.dataset.mode); $$("[data-mode]").forEach(x => x.setAttribute("aria-pressed", x === b)); document.body.classList.remove("sortie"); });
-$$("[data-moment]").forEach(b => b.onclick = () => { Accueil.moment(b.dataset.moment); maj(); });
+function maj(){
+  const x = Accueil.texteHeure(); document.getElementById("hH").textContent = x.heure;
+  document.getElementById("hM").textContent = x.moment; document.getElementById("hD").textContent = [x.date, ...x.details].join(" · ");
+  document.body.classList.toggle("nuit", /nuit/.test(x.moment));
+}
+$$("[data-h]").forEach(b => b.onclick = () => { Accueil.heure(b.dataset.h === "now" ? null : +b.dataset.h); $$("[data-h]").forEach(x => x.setAttribute("aria-pressed", x === b)); maj(); });
+$$("[data-m]").forEach(b => b.onclick = () => { Accueil.mois(+b.dataset.m); $$("[data-m]").forEach(x => x.setAttribute("aria-pressed", x === b)); maj(); });
 document.getElementById("rejouer").onclick = () => { Accueil.rejouer(); document.body.classList.remove("sortie"); };
 document.getElementById("go").onclick = () => { Accueil.entrer(); document.body.classList.add("sortie"); setTimeout(() => { Accueil.rejouer(); document.body.classList.remove("sortie"); }, 2600); };
-maj();
+setTimeout(maj, 50); setInterval(maj, 20000);
 </script>
 </body>
 </html>
