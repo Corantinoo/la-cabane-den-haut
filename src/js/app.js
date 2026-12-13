@@ -167,7 +167,7 @@ const derniere = c => c.visites.reduce((m,v) => v.date && v.date > m ? v.date : 
 const couleurScore = s => `var(--n${Math.round(s)})`;
 let modeCouleur = lsGet(KEY_COUL) === "note" ? "note" : "statut";
 const couleur = c => c.statut === "afaire" ? "var(--afaire)" : (modeCouleur === "note" ? couleurScore(noteAff(c)) : "var(--faite)");
-const badgeRess = c => ressenti(c) ? `<span class="ress" title="${P("Mon ressenti","Note de l'auteur")}">★ ${fr1(ressenti(c))}</span>` : "";
+const badgeRess = c => ressenti(c) ? `<span class="ress" title="${P("Mon ressenti","Note")}">★ ${fr1(ressenti(c))}</span>` : "";
 const badgeCrit = c => score(c) ? `<span class="score" style="--c:${couleurScore(score(c))}" title="Note par critères">${fr1(score(c))}</span>` : "";
 const badgeScore = c => (badgeRess(c) + badgeCrit(c)) || `<span class="score vide">–</span>`;
 function etoiles(n){ n = Math.round(n||0); return `<span class="stars" aria-label="${n} sur 5">${"★".repeat(n)}<i>${"★".repeat(5-n)}</i></span>`; }
@@ -182,11 +182,12 @@ function feats(c){
   if (c.photos.length) f.push(`<span class="feat"><svg><use href="#i-photo"/></svg>${c.photos.length}</span>`);
   return f.join("");
 }
-/* Mention discrète : cabane testée par le créateur du site, ou pas encore */
-const testeePar = () => AUTEUR ? `Testée par ${esc(AUTEUR)}` : P("Faite", "Testée par le créateur");
+/* Mention discrète : cabane testée ou non. Sur le site public, la voix reste neutre : « l'ouvreur » plutôt qu'un nom */
+const OUVREUR = "l'ouvreur";
+const testeePar = () => P("Faite", "Testée");
 const tagStatut = c => c.statut === "afaire"
-  ? `<span class="statut afaire">${P("À faire", "Pas encore testée")}</span>`
-  : `<span class="statut" title="${P("Tu y es allé","Le créateur du site y est allé")}"><svg aria-hidden="true"><use href="#i-check"/></svg>${testeePar()}</span>`;
+  ? `<span class="statut afaire" title="${P("","Choisie après recherche, pas encore vue sur place")}">${P("À faire", "Non testée")}</span>`
+  : `<span class="statut" title="${P("Tu y es allé","Décrite et notée après une visite")}"><svg aria-hidden="true"><use href="#i-check"/></svg>${testeePar()}</span>`;
 function rateWidget(el, label){
   let val = 0, orig = 0, touched = false;
   el.classList.add("rate"); el.setAttribute("role","radiogroup"); el.setAttribute("aria-label", label);
@@ -321,9 +322,9 @@ function majLegende(){
   document.querySelectorAll(".legende [data-c]").forEach(b => b.classList.toggle("on", b.dataset.c === modeCouleur));
   const it = $("#lgItems"); if (!it) return;
   it.innerHTML = (modeCouleur === "statut"
-    ? `<div><i style="background:var(--faite)"></i>${P("Faite (déjà visitée)","Testée par le créateur")}</div>`
+    ? `<div><i style="background:var(--faite)"></i>${P("Faite (déjà visitée)","Testée")}</div>`
     : `<div><span class="lg-grad"></span> Note 1 → 5</div><div><i style="background:var(--n0)"></i>${P("Faite, pas notée","Testée, pas notée")}</div>`)
-    + `<div><i style="background:var(--afaire)"></i>${P("À faire","Pas encore testée")}</div><div><span class="coeur" style="width:11px;text-align:center">♥</span>Coup de cœur${P(""," de l'auteur")}</div>`
+    + `<div><i style="background:var(--afaire)"></i>${P("À faire","Non testée")}</div><div><span class="coeur" style="width:11px;text-align:center">♥</span>Coup de cœur${P(""," de " + OUVREUR)}</div>`
     + (typeof riOn !== "undefined" && riOn ? `<div><i style="background:#fff;box-shadow:inset 0 0 0 2px #56604F"></i>Autres abris (refuges.info), non vérifiés</div>` : "");
 }
 
@@ -356,7 +357,7 @@ let filtre = {...DEF_FILTRE};
 if (!modePartage) try { const f = JSON.parse(lsGet(KEY_FILTRE)); if (f) filtre = {...DEF_FILTRE, ...f}; } catch(e){}
 const sauverFiltre = () => { if (!modePartage) lsSet(KEY_FILTRE, JSON.stringify(filtre)); };
 const TRI_OPTS = modePartage
-  ? [["ressenti","Tri : note de l'auteur"],["note","Tri : note détaillée"],["nom","Tri : nom"],["alt","Tri : altitude"],["dist","Tri : distance d'accès"],["duree","Tri : durée d'accès"],["visite","Tri : dernier passage"]]
+  ? [["ressenti","Tri : note"],["note","Tri : note détaillée"],["nom","Tri : nom"],["alt","Tri : altitude"],["dist","Tri : distance d'accès"],["duree","Tri : durée d'accès"],["visite","Tri : dernier passage"]]
   : [["ressenti","Tri : ressenti"],["note","Tri : note critères"],["envie","Tri : envie"],["nom","Tri : nom"],["alt","Tri : altitude"],["dist","Tri : distance d'accès"],["duree","Tri : durée d'accès"],["visite","Tri : dernière visite"],["recent","Tri : ajout récent"]];
 let tri = lsGet("carnet-cabanes-tri") || "ressenti";
 if (!TRI_OPTS.some(([k]) => k === tri)) tri = "ressenti";
@@ -409,7 +410,7 @@ function filtresActifs(){
   if (f.envieMin) a.push([`Envie ≥ ${f.envieMin}`, rm(()=>f.envieMin=0)]);
   if (f.coeur) a.push(["♥ Coups de cœur", rm(()=>f.coeur=false)]);
   if (f.favoris) a.push(["Mes favoris", rm(()=>f.favoris=false)]);
-  if (f.nuit) a.push([P("Déjà dormi","Nuit de l'auteur"), rm(()=>f.nuit=false)]);
+  if (f.nuit) a.push([P("Déjà dormi","Nuit de " + OUVREUR), rm(()=>f.nuit=false)]);
   if (f.photos) a.push(["Avec photos", rm(()=>f.photos=false)]);
   if (f.altMin != null) a.push([`Alt. ≥ ${f.altMin} m`, rm(()=>f.altMin=null)]);
   if (f.altMax != null) a.push([`Alt. ≤ ${f.altMax} m`, rm(()=>f.altMax=null)]);
@@ -666,9 +667,9 @@ function rendreDetail(){
   const visites = [...c.visites].sort((a,b) => (b.date||"").localeCompare(a.date||""));
   const dEtat = etatConstate(c), fav = favoris.has(c.id);
   const stats = [["Altitude", c.alt!=null ? fmtAlt(c.alt) : ""], ["Places", c.places ? String(c.places) : ""], ["Accès", c.duree || (c.dist!=null ? fmtKm(c.dist) : "")]].filter(([,v]) => v);
-  const signature = P("Mon mot, affiché sur le site", AUTEUR ? `Le mot de ${esc(AUTEUR)}` : "Le mot de l'auteur");
+  const signature = P("Mon mot, affiché sur le site", `Le mot de ${OUVREUR}`);
   const noteTxt = modePartage
-    ? (note ? `${etoiles(note)} <span>${fr1(note)} / 5</span>` : "")
+    ? (note ? `${etoiles(note)} <span>${fr1(note)} / 5 · 1 avis</span>` : "")
     : [r ? `<span class="ress" title="Mon ressenti">★ ${fr1(r)}</span>` : "", s ? `<span class="score" style="--c:${couleurScore(s)}" title="Note par critères">${fr1(s)}</span>` : ""].filter(Boolean).join(" ");
   const motBlk = (c.mot || note || hasCrit) ? `<figure class="mot">
       ${c.mot ? `<blockquote>${esc(c.mot)}</blockquote>` : (modePartage ? "" : `<p class="hint">Pas encore de mot public. Écris-le dans « Modifier » : c'est lui qui s'affiche sur le site.</p>`)}
@@ -721,7 +722,7 @@ function rendreDetail(){
     ${avisVHtml(c)}
     ${sa.length ? `<div class="blk"><h4>Saisons recommandées</h4><div class="pills">${sa.join("")}</div></div>` : ""}
     <div class="blk" id="blkMeteo"><h4>Météo à la cabane <span class="lc">${c.alt!=null?"calculée pour "+fmtAlt(c.alt):""}</span></h4><div id="meteo"><p class="hint">Chargement des prévisions…</p></div></div>
-    ${visites.length || !modePartage ? `<div class="blk"><h4>${P("Mes avis", AUTEUR ? "Avis de " + esc(AUTEUR) : "Avis du créateur")} <span class="lc">${visites.length||""}</span></h4>
+    ${visites.length || !modePartage ? `<div class="blk"><h4>${P("Mes avis", "Avis de " + OUVREUR)} <span class="lc">${visites.length||""}</span></h4>
       ${visites.length ? visites.map(passage).join("") : `<p class="hint">Aucun retour pour l'instant.${c.statut==="afaire" ? " Quand tu y seras allé, clique sur « J'y suis allé »." : " Ajoute ta première sortie : sa date servira d'« état constaté »."}</p>`}
     </div>` : ""}
     ${!modePartage ? `<div class="prive"><h4 class="kicker" style="margin:0">Privé, jamais publié par défaut</h4>${c.notes ? `<p class="notes">${esc(c.notes)}</p>` : `<p class="hint">Pas de notes privées.</p>`}</div>`
@@ -1219,7 +1220,7 @@ $("#retourBack").addEventListener("click", annulerRetour);
 /* ================= Classement ================= */
 let clStatut = "faite", clTri = "ressenti", clMassif = "", clTypes = [];
 const CL_TRIS = modePartage
-  ? [["ressenti","Note de l'auteur"],["note","Note détaillée"],...CRITERES.map(([k,l]) => [k,l]),["alt","Altitude"],["places","Places"]]
+  ? [["ressenti","Note"],["note","Note détaillée"],...CRITERES.map(([k,l]) => [k,l]),["alt","Altitude"],["places","Places"]]
   : [["ressenti","Ressenti"],["note","Note critères"],...CRITERES.map(([k,l]) => [k,l]),["envie","Envie"],["visites","Nombre de visites"],["nuits","Nuits passées"],["alt","Altitude"],["dist","Distance d'accès"]];
 $("#clTri").innerHTML = CL_TRIS.map(([k,l]) => `<option value="${k}">${l}</option>`).join("");
 function cleTri(c, k){
@@ -1244,7 +1245,7 @@ function rendreClassement(){
   $("#clTypes").innerHTML = types.length > 1 ? `<button type="button" class="chip${clTypes.length?"":" on"}" data-clt="">Tous les types</button>` + types.map(t => `<button type="button" class="chip${clTypes.includes(t)?" on":""}" data-clt="${esc(t)}">${esc(t)}</button>`).join("") : "";
   $("#clTri").value = clTri;
   $("#clIntro").textContent = modePartage
-    ? `Les cabanes les mieux notées du carnet. Pour l'instant, une seule voix compte : celle de ${AUTEUR || "l'auteur"}. Les notes des randonneurs s'ajouteront quand les comptes arriveront.`
+    ? `Les cabanes les mieux notées du carnet. Pour l'instant, une seule voix compte : celle de ${OUVREUR}, qui a testé ces cabanes en premier. Les notes des randonneurs s'ajouteront quand les comptes arriveront.`
     : "Ton classement personnel : tes cabanes faites selon ton ressenti, ou tes envies pour les cabanes à faire.";
   $("#clNote").textContent = modePartage ? "Seules les cabanes déjà notées apparaissent ici. Plus tard, il faudra quelques avis pour entrer au classement, pour qu'une seule note enthousiaste ne propulse pas une cabane en tête." : "";
 
@@ -1266,7 +1267,7 @@ function rendreClassement(){
   }
 
   const notePod = c => modePartage
-    ? (noteAff(c) ? `<b>${fr1(noteAff(c))}</b><span>/ 5 · note de l'auteur</span>` : "")
+    ? (noteAff(c) ? `<b>${fr1(noteAff(c))}</b><span>/ 5 · 1 avis</span>` : "")
     : (afaire ? (c.envie ? etoiles(c.envie) : "") : `${badgeRess(c)}${badgeCrit(c)}`);
   const podium = afaire ? [] : l.slice(0, 3);
   $("#clPodium").innerHTML = podium.map((c,i) => {
@@ -2268,7 +2269,7 @@ function rendreApropos(){
     <section class="ap-hero">
       <div><span class="kicker">Notre engagement</span>
       <blockquote>${esc(MENTION)}</blockquote>
-      <p class="sig">${auteur ? "— " + auteur + ", créateur du site" : "— Le créateur du site"}</p></div>
+      <p class="sig">${auteur ? "— " + auteur + ", à l'origine du carnet" : "— L'ouvreur du carnet"}</p></div>
     </section>
     <div class="ap-grid">
       <section class="carte-box ap-c"><h3>Le principe</h3>
@@ -2314,9 +2315,12 @@ function rendreApropos(){
 function libellesMode(){
   if (!modePartage) return;
   $(".lblF").textContent = "Testées"; $(".lblA").textContent = "Non testées";
-  $("#lRessMin").textContent = "Note de l'auteur minimale"; $("#lNoteMin").textContent = "Note détaillée minimale";
-  $("#chipCoeur").textContent = "♥ Coups de cœur de l'auteur"; $("#chipNuit").textContent = "Nuit passée par l'auteur";
+  $("#lRessMin").textContent = "Note minimale"; $("#lNoteMin").textContent = "Note détaillée minimale";
+  $("#chipCoeur").textContent = "♥ Coups de cœur"; $("#chipNuit").textContent = "Nuit passée par " + OUVREUR;
   $("#hNotes").textContent = "Notes, favoris et coups de cœur";
+  /* côté visiteur, ce menu ne sert qu'à emporter les cabanes (GPX, copie dans son carnet) */
+  const sd = $("#menuData > summary"); sd.querySelector(".lbl").textContent = "Télécharger";
+  sd.title = "Exporter en GPX ou copier les cabanes dans ton carnet"; sd.setAttribute("aria-label", "Télécharger : export GPX ou copie dans ton carnet");
 }
 
 /* ================= Bienvenue (première visite) ================= */
@@ -2328,7 +2332,7 @@ function bienvenue(){
   const n = cabanes.length;
   $("#mbTitre").textContent = modePartage ? `Bienvenue sur ${SITE.nom}` : "Bienvenue dans ton carnet";
   $("#bienvenueCorps").innerHTML = `
-    <p>${modePartage ? `Une sélection de <b>${n} cabane${n>1?"s":""} et refuges des Pyrénées</b> qui valent vraiment la montée${AUTEUR ? `, choisis par ${esc(AUTEUR)}` : ""}, et ouverte aux contributions de chacun.` : `${esc(SITE.nom)} t'aide à trouver la cabane qui te correspond et à garder la trace de tes sorties.`}</p>
+    <p>${modePartage ? `Une sélection de <b>${n} cabane${n>1?"s":""} et refuges des Pyrénées</b> qui valent vraiment la montée, choisis avec soin, et ouverte aux contributions de chacun.` : `${esc(SITE.nom)} t'aide à trouver la cabane qui te correspond et à garder la trace de tes sorties.`}</p>
     <ul class="etapes">
       <li><b class="n">1</b><span><b>Filtre</b> selon tes envies : cheminée, bois, eau, ouverte l'hiver, altitude, durée d'accès…</span></li>
       <li><b class="n">2</b><span><b>Ouvre une fiche</b> : ce qu'on trouve sur place, l'état constaté, la météo à l'altitude de la cabane, l'itinéraire depuis ton point de départ.</span></li>
