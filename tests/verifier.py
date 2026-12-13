@@ -85,6 +85,10 @@ async def main():
                 await pg.evaluate(f"location.hash = '#c={d['cabanes'][0]['id']}'")
                 await pg.wait_for_timeout(600)
                 ok(await pg.is_visible("#detail h3"), "une fiche de cabane s'ouvre par son lien")
+                txt = await pg.evaluate("document.body.innerText")
+                nom_auteur = (d.get("par") or "").strip()
+                ok(not (nom_auteur and f"Testée par {nom_auteur}" in txt),
+                   "statut neutre : pas de « Testée par … » sur le site public")
                 await pg.screenshot(path=str(CAPT / f"{nom}-fiche.png"))
             if d.get("photos"):
                 await pg.wait_for_timeout(500)
