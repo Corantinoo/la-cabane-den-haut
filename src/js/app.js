@@ -182,8 +182,8 @@ function feats(c){
   if (c.photos.length) f.push(`<span class="feat"><svg><use href="#i-photo"/></svg>${c.photos.length}</span>`);
   return f.join("");
 }
-/* Mention discrète : cabane testée ou non. Sur le site public, la voix reste neutre : « l'ouvreur » plutôt qu'un nom */
-const OUVREUR = "l'ouvreur";
+/* Mention discrète : cabane testée ou non. Le statut reste neutre (« Testée ») ; le mot et les avis sont signés du prénom */
+const OUVREUR = "Corantin";
 const testeePar = () => P("Faite", "Testée");
 const tagStatut = c => c.statut === "afaire"
   ? `<span class="statut afaire" title="${P("","Choisie après recherche, pas encore vue sur place")}">${P("À faire", "Non testée")}</span>`
@@ -1245,7 +1245,7 @@ function rendreClassement(){
   $("#clTypes").innerHTML = types.length > 1 ? `<button type="button" class="chip${clTypes.length?"":" on"}" data-clt="">Tous les types</button>` + types.map(t => `<button type="button" class="chip${clTypes.includes(t)?" on":""}" data-clt="${esc(t)}">${esc(t)}</button>`).join("") : "";
   $("#clTri").value = clTri;
   $("#clIntro").textContent = modePartage
-    ? `Les cabanes les mieux notées du carnet. Pour l'instant, une seule voix compte : celle de ${OUVREUR}, qui a testé ces cabanes en premier. Les notes des randonneurs s'ajouteront quand les comptes arriveront.`
+    ? `Les cabanes les mieux notées du carnet. Pour l'instant, une seule voix compte : celle de ${OUVREUR}, qui a testé ces cabanes. Les notes des randonneurs s'ajouteront quand les comptes arriveront.`
     : "Ton classement personnel : tes cabanes faites selon ton ressenti, ou tes envies pour les cabanes à faire.";
   $("#clNote").textContent = modePartage ? "Seules les cabanes déjà notées apparaissent ici. Plus tard, il faudra quelques avis pour entrer au classement, pour qu'une seule note enthousiaste ne propulse pas une cabane en tête." : "";
 
@@ -2269,7 +2269,7 @@ function rendreApropos(){
     <section class="ap-hero">
       <div><span class="kicker">Notre engagement</span>
       <blockquote>${esc(MENTION)}</blockquote>
-      <p class="sig">${auteur ? "— " + auteur + ", à l'origine du carnet" : "— L'ouvreur du carnet"}</p></div>
+      <p class="sig">— ${OUVREUR}, créateur du site</p></div>
     </section>
     <div class="ap-grid">
       <section class="carte-box ap-c"><h3>Le principe</h3>
