@@ -1,4 +1,4 @@
-/* ================= Le Bon Toit · direction « Carnet d'estive » =================
+/* ================= les cabanes d'en haut · direction « Carnet d'estive » =================
    Menu latéral à gauche (barre d'onglets en bas sur mobile), barre du haut, pages. */
 :root{
   --bg:#F4EDDF; --panel:#FFFBF3; --panel-2:#F1E8D6; --panel-3:#E9DFCB; --ink:#23392D; --muted:#56604F; --brun:#6A5A3A;
@@ -53,7 +53,7 @@ body:not(.partage) .partage-only{display:none!important}
   padding:16px 8px max(16px,env(safe-area-inset-bottom,0px));z-index:1300;overflow-y:auto}
 .rail-brand{display:flex;flex-direction:column;align-items:center;gap:6px;text-decoration:none;color:var(--forest-ink);margin:0 0 18px;cursor:pointer;background:none;border:0;padding:4px 0}
 .rail-brand svg{width:34px;height:34px;color:var(--or)}
-.rail-brand span{font:600 17px/1.05 var(--display);text-align:center}
+.rail-brand span{font:italic 500 15px/1.1 var(--display);text-align:center}
 .rail .nav{all:unset;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border-radius:10px;
   color:var(--rail-muted);font-weight:600;font-size:12.5px;text-align:center;cursor:pointer;line-height:1.15}
 .rail .nav svg{width:22px;height:22px}
@@ -371,6 +371,26 @@ input[type=number]{font-variant-numeric:tabular-nums}
 .pin.coeur .cc{display:block}
 .pin.sel svg{transform:scale(1.28);transform-origin:50% 100%}
 .pin.tmp .p{fill:#23392D;stroke:#E0A43A;stroke-width:2.4}
+/* Repères des cabanes : forme = type, plein = testée, creux = non testée */
+.rep{background:none;border:0;cursor:pointer}
+.rep svg{width:24px;height:24px;overflow:visible;filter:drop-shadow(0 1px 2px rgba(0,0,0,.35));transition:transform .15s}
+.rep .f > *{fill:var(--c);stroke:#fff;stroke-width:1.8}
+.rep.creux .f > *{fill:var(--bg);stroke:var(--c);stroke-width:2.6}
+.rep .cc{display:none;fill:#C2412A;stroke:#fff;stroke-width:1.2}
+.rep.coeur .cc{display:block}
+.rep:hover svg,.rep:focus-visible svg{transform:scale(1.25)}
+.rep.sel svg{transform:scale(1.6)}
+.rep.sel .f > *{fill:var(--or);stroke:var(--forest);stroke-width:2}
+.rep.sel::before{content:"";position:absolute;inset:-10px;border-radius:50%;background:var(--or);opacity:.28}
+.lg-rep{width:14px;height:14px;flex:none;overflow:visible}
+.lg-rep .f > *{fill:var(--c);stroke:var(--c);stroke-width:1.5}
+.lg-rep.creux .f > *{fill:none;stroke-width:2.6}
+.lg-formes{display:flex;flex-wrap:wrap;gap:4px 10px;border-top:1px solid var(--line, rgba(0,0,0,.12));padding-top:6px;margin-top:2px}
+.lg-formes span{display:inline-flex;align-items:center;gap:5px}
+/* Pastilles de regroupement */
+.groupe{display:flex;align-items:center;justify-content:center;border-radius:50%;background:var(--forest);color:#fff;
+  border:3px solid var(--bg);box-shadow:0 2px 8px rgba(0,0,0,.3);font:700 14px/1 var(--body);cursor:pointer}
+.groupe:hover,.groupe:focus-visible{transform:scale(1.08)}
 .flag{background:none;border:0}
 .flag svg{width:28px;height:34px;filter:drop-shadow(0 2px 2px rgba(0,0,0,.35));overflow:visible}
 .legende{background:var(--panel);color:var(--ink);border-radius:14px;padding:10px 12px;font:13px var(--body);display:grid;gap:8px;box-shadow:var(--ombre)}
@@ -653,7 +673,7 @@ a.ct-lien:hover{background:var(--panel-3)}
   .med-det{position:static}
   .rail .nav svg{width:21px;height:21px}
   header.top{padding:8px 12px;min-height:56px;flex-wrap:nowrap}
-  .top .brand-m{display:flex;align-items:center;gap:8px;font:600 19px var(--display);white-space:nowrap;background:none;border:0;padding:0;cursor:pointer;color:var(--ink)}
+  .top .brand-m{display:flex;align-items:center;gap:8px;font:italic 500 19px var(--display);white-space:nowrap;background:none;border:0;padding:0;cursor:pointer;color:var(--ink)}
   .top .brand-m svg{width:24px;height:24px;color:var(--or)}
   .tagline{display:none}
   .tools{gap:6px;flex-wrap:nowrap}
