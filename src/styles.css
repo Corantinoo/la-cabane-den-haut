@@ -407,6 +407,18 @@ input[type=number]{font-variant-numeric:tabular-nums}
 .mod-h{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
 .mod p{margin:6px 0}
 .part-compte{margin:0 0 12px}
+/* Données vérifiées : alerte, résumé, dernier état */
+.alerte-blk{display:flex;gap:10px;margin:12px 0 4px;padding:10px 12px;border-radius:12px;background:var(--warn-bg);color:var(--warn-ink);border:1px solid var(--rouge)}
+.alerte-blk svg{width:20px;height:20px;flex:none;color:var(--rouge);margin-top:2px}
+.alerte-blk p{margin:2px 0 0;font-size:13.5px;line-height:1.45}
+.enbref{margin:12px 0 4px}
+.enbref h4{margin:0 0 4px}
+.enbref p{margin:0;font-size:14.5px;line-height:1.55}
+.enbref .src{margin-top:6px;font-size:12.5px;color:var(--muted)}
+.releve{margin:0 0 6px;font-size:13.5px;color:var(--ink)}
+.tag.alerte{background:var(--warn-bg);color:var(--rouge);border:1px solid var(--rouge);font-weight:800}
+.pin.alerte svg{opacity:.8}
+.pin.alerte::after{content:"!";position:absolute;left:20px;top:-4px;width:15px;height:15px;border-radius:50%;background:var(--rouge);color:#fff;font:800 11px/15px var(--body);text-align:center}
 /* Pastilles de regroupement */
 .groupe{display:flex;align-items:center;justify-content:center;border-radius:50%;background:var(--forest);color:#fff;
   border:3px solid var(--bg);box-shadow:0 2px 8px rgba(0,0,0,.3);font:700 14px/1 var(--body);cursor:pointer}
@@ -744,3 +756,9 @@ a.ct-lien:hover{background:var(--panel-3)}
 }
 @media (min-width:761px){ .det-photos.mob{display:none} }
 @media (prefers-reduced-motion:reduce){aside.panel{transition:none}}
+
+/* Cabane signalée fermée : maison grise, croix */
+.pin.fermee .p{fill:#8C877C;stroke:#fff}
+.pin.fermee .h{fill:#fff}
+.pin.fermee svg{opacity:.85}
+.pin.fermee::after{content:"×";background:#5E5A52;font-size:13px}

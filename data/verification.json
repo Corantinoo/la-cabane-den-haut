@@ -1,0 +1,663 @@
+{
+ "_aide": "Données vérifiées le 13/12/2026 d'après refuges.info et pyrenees-refuges.com (faits réécrits, jamais copiés ; lien vers la source sur chaque fiche). Fusionnées par build.py : les champs de ton carnet (depart, duree, dplus) ont toujours le dernier mot. À relire dans le tableau de vérification.",
+ "verifie_le": "2026-12-13",
+ "cabanes": {
+  "xl-ansabere": {
+   "desc": "Cabane pastorale à 1557 m, Béarn. Depuis Lescun, parking du pont Lamary (ou Masousa). Eau : fontaine (réservée au berger quand il est là) ; poêle à bois dans la cabane randonneurs, bois mort abondant. En estive, berger présent : une seule cabane libre.",
+   "source": "refuges.info",
+   "depart": "Lescun, parking du pont Lamary (ou Masousa)",
+   "duree": "≈1h30 depuis le pont Lamary",
+   "releve": {
+    "texte": "utilisable ; matelas abîmé par les souris (2022)",
+    "date": "2025-03"
+   }
+  },
+  "xl-araing": {
+   "desc": "Refuge gardé à 1965 m, Couserans. Au pied du pic de Crabère, sur le GR10 (tour du Biros). Eau : source captée proche (parfois absente hors gardiennage) ; partie hiver sans chauffage ni cuisson. Partie hiver en libre accès.",
+   "source": "refuges.info",
+   "releve": {
+    "texte": "non renseigné",
+    "date": "2022-12"
+   }
+  },
+  "xl-armena": {
+   "desc": "Cabane non gardée à 1860 m, Vallée de Benasque. Piste depuis Barbaruens (vallée de Benasque) jusqu'au parking. Eau : source d'Armeña à ~70 m ; cheminée, porter du bois depuis la forêt. Pas d'avis écrit récent.",
+   "source": "refuges.info",
+   "depart": "Piste depuis Barbaruens (vallée de Benasque) jusqu'au parking",
+   "duree": "≈1h30",
+   "releve": {
+    "texte": "solide, très bon état (non daté)",
+    "date": "2017-06"
+   }
+  },
+  "xl-arre": {
+   "desc": "Orri à 2400 m, Béarn. Sur l'étape Gabas–Gourette du GR10, à la Hourquette d'Arre. Eau : pas d'eau < 100 m ; pas de chauffage. Abri minimal d'altitude.",
+   "source": "refuges.info",
+   "releve": {
+    "texte": "ouverte et propre",
+    "date": "2024-10"
+   }
+  },
+  "xl-aygues-cluses": {
+   "desc": "Cabane non gardée à 2151 m, Néouvielle. Sur le GR10. Eau : ruisseau proche à traiter (troupeaux) ; source pérenne ~100 m au sud du lac de Couyela-Gran ; cheminée, bois sec difficile à trouver. Mériterait une rénovation ; un nouveau refuge voisin était en travaux en 2022.",
+   "source": "refuges.info",
+   "releve": {
+    "texte": "entretenue mais rudimentaire ; mezzanine hors service",
+    "date": "2026-11"
+   }
+  },
+  "xl-balaitous": {
+   "desc": "Cabane non gardée à 1970 m, Val d'Azun. Depuis le lac du Tech (route d'Arrens-Marsous), sentier balisé ; cabane cachée par les rochers. Eau : à proximité ; petite cheminée, bois à monter. Pas de commentaire écrit récent.",
+   "source": "refuges.info",
+   "releve": {
+    "texte": "non renseigné (CAF de Tarbes, 5 € la nuit)",
+    "date": "2022-04"
+   }
+  },
+  "xl-bargasera": {
+   "desc": "Cabane non gardée à 2112 m, Sobrarbe. Piste depuis Sin (par Señes) ; sans 4x4, se garer près du village. Cheminée. Vue sur Pineta et le Cotiella ; état ancien à confirmer.",
+   "source": "pyrenees-refuges.com",
+   "depart": "Piste depuis Sin (par Señes) ; sans 4x4, se garer près du village",
+   "releve": {
+    "texte": "ouverte ; en hiver bien fermer la porte (neige à l'intérieur en 2013)",
+    "date": "2013-12"
+   }
+  },
+  "xl-barlonguere": {
+   "desc": "Cabane pastorale à 2268 m, Couserans. Sur l'itinérance de la Pla de la Lau vers le Valier. Eau : torrent à ~30 m ; cheminée (refoule par vent), pas de bois. Gypaètes observés ; viser hors estive.",
+   "source": "pyrenees-refuges.com",
+   "releve": {
+    "texte": "confortable ; réservée au berger de mi-juillet à mi-août (cadenassée en 2019)",
+    "date": "2023-11"
+   }
+  },
+  "xl-bassia": {
+   "desc": "Cabane non gardée à 2056 m, Val d'Azun. Eau : source à quelques mètres ; pas de bois autour. Propre et confortable ; bergers présents en juillet et septembre.",
+   "source": "pyrenees-refuges.com",
+   "releve": {
+    "texte": "très bon",
+    "date": "2022-10"
+   }
+  },
+  "xl-caillaous": {
+   "desc": "Cabane pastorale à 1885 m, Béarn. Sur le sentier entre le refuge d'Arlet et le col de Lapachouaou, un peu à l'écart. Eau : pas de point d'eau < 100 m ; ni poêle ni cheminée. Occupée par les bergers en estive ; refuge d'Arlet tout proche.",
+   "source": "refuges.info",
+   "releve": {
+    "texte": "très belle, entièrement rénovée",
+    "date": "2023-08"
+   }
+  },
+  "xl-caraussans": {
+   "desc": "Cabane pastorale à 2429 m, Sabarthès. Poêle à bois (2012). Accès randonneur très incertain.",
+   "source": "pyrenees-refuges.com",
+   "releve": {
+    "texte": "réservée au berger jusqu'à fin octobre (2025) ; fermée en hiver 2024 (ouverte par effraction)",
+    "date": "2025-07"
+   },
+   "alerte": {
+    "texte": "réservée au berger jusqu'à fin octobre (2025) ; fermée en hiver 2024 (ouverte par effraction)",
+    "date": "2025-07",
+    "niveau": "fermee"
+   }
+  },
+  "xl-chapelle-isard": {
+   "desc": "Cabane non gardée à 1361 m, Couserans. Commune d'Antras. Eau : source devant la porte, non potable ; cheminée, bois dans le sas, forêt proche.",
+   "source": "pyrenees-refuges.com",
+   "releve": {
+    "texte": "saccagée selon un avis de mars 2026 (porte cassée, bancs brisés, mobilier brûlé), alors que rénovée et propre en janvier 2025",
+    "date": "2026-03"
+   },
+   "alerte": {
+    "texte": "saccagée selon un avis de mars 2026 (porte cassée, bancs brisés, mobilier brûlé), alors que rénovée et propre en janvier 2025",
+    "date": "2026-03",
+    "niveau": "degradee"
+   }
+  },
+  "xl-clot-lac": {
+   "desc": "Cabane non gardée à 1827 m, Couserans. Sur le GR10. Eau : source à robinet ~400 m vers la Maison du Valier, faible débit, à désinfecter ; poêle ancien mais efficace, apporter son bois (rhododendrons secs autour). Belle cabane, vue remarquable ; eau incertaine.",
+   "source": "pyrenees-refuges.com",
+   "releve": {
+    "texte": "très bon (porte OK, poêle OK) ; souris",
+    "date": "2026-10"
+   }
+  },
+  "xl-col-terme": {
+   "desc": "Cabane pastorale à 2003 m, Couserans. ≈30-45 min depuis les cabanes d'Uls, près du GR10. Eau : source ferrugineuse en face (dalle « eau potable ») ; cheminée, bois à monter. Fenêtre cassée réparée depuis 2024.",
+   "source": "pyrenees-refuges.com",
+   "releve": {
+    "texte": "bon état, propre, porte et fenêtre OK",
+    "date": "2026-05"
+   }
+  },
+  "xl-cornudere": {
+   "desc": "Cabane non gardée à 1508 m, Couserans. Eau : pas de source proche ; cheminée (tire mal), bois autour mais de plus en plus rare. Belle vue.",
+   "source": "pyrenees-refuges.com",
+   "releve": {
+    "texte": "conforme, propre, bien isolée",
+    "date": "2026-03"
+   }
+  },
+  "xl-counc": {
+   "desc": "Cabane non gardée à 1895 m, Donezan. Eau : ruisseau proche ; cheminée (non testée). Petite cabane calme ; troupeaux près du ruisseau.",
+   "source": "pyrenees-refuges.com",
+   "releve": {
+    "texte": "propre, bien isolée (restaurée en 2011 par une association du Donezan)",
+    "date": "2024-11"
+   }
+  },
+  "xl-cuyalar-lagne": {
+   "desc": "Cabane pastorale à 1771 m, Vallée d'Aspe. Eau : source ~100 m en contrebas ; poêle et cheminée, bois éloigné. Ouverte et propre en 2021.",
+   "source": "pyrenees-refuges.com",
+   "releve": {
+    "texte": "les deux cabanes trouvées fermées en juin 2022",
+    "date": "2022-06"
+   },
+   "alerte": {
+    "texte": "les deux cabanes trouvées fermées en juin 2022",
+    "date": "2022-06",
+    "niveau": "prudence"
+   }
+  },
+  "xl-deveze": {
+   "desc": "Cabane non gardée à 1507 m, Val d'Ariège. En voiture par la route forestière de la Devèze, à quelques mètres du terminus. Eau : source de la Tasse à 15 min (à sec en 2023) ; cheminée fonctionnelle, bois disponible. Abri de bord de piste plus qu'une cabane de nuit.",
+   "source": "pyrenees-refuges.com",
+   "releve": {
+    "texte": "propre, bon état",
+    "date": "2026-04"
+   }
+  },
+  "xl-espingo": {
+   "desc": "Refuge gardé à 1962 m, Luchonnais. Depuis les Granges d'Astau. Avis anciens.",
+   "source": "pyrenees-refuges.com",
+   "releve": {
+    "texte": "gardé l'été (juin–sept., + mai et oct.), partie hiver ouverte avec téléphone de secours",
+    "date": "2016-05"
+   }
+  },
+  "xl-espugues": {
+   "desc": "Cabane non gardée à 2114 m, Couserans. Eau : source proche ; cheminée (refoule par vent d'est), pas de bois. Patous chez le berger voisin.",
+   "source": "pyrenees-refuges.com",
+   "releve": {
+    "texte": "propre, fonctionnelle",
+    "date": "2025-07"
+   }
+  },
+  "xl-esquierry": {
+   "desc": "Cabane pastorale à 1883 m, Luchonnais. Eau : torrent proche ; cheminée, bois parfois dans l'appentis : c'est celui du berger. Ne pas brûler le bois du berger.",
+   "source": "pyrenees-refuges.com",
+   "releve": {
+    "texte": "ouverte, bon état, lumière (sept. 2024) ; berger en été",
+    "date": "2026-10"
+   }
+  },
+  "xl-estagnous": {
+   "desc": "Refuge gardé à 2247 m, Couserans. Eau : pas d'eau l'hiver (ancien) ; partie hiver non chauffée. Avis très anciens.",
+   "source": "pyrenees-refuges.com",
+   "releve": {
+    "texte": "gardé de mi-juin à mi-octobre, partie hiver",
+    "date": "2007-09"
+   }
+  },
+  "xl-estiva": {
+   "desc": "Cabane non gardée à 2100 m, Pineta. Depuis la vallée de Pineta, route d'Espierba puis longue piste ; ou depuis le refuge de la Larri par le GR11. Eau : source captée, bassin à 50 m ; cheminée. Vaisselle, livres et jeux sur place.",
+   "source": "refuges.info",
+   "depart": "Vallée de Pineta, route d'Espierba puis longue piste ; ou depuis le refuge de la Larri par le GR11",
+   "releve": {
+    "texte": "ouverte, propre, remise en état ; porte dure, plancher abîmé par endroits",
+    "date": "2024-08"
+   }
+  },
+  "xl-etang-pinet": {
+   "desc": "Refuge gardé à 2240 m, Sabarthès. Depuis le hameau de l'Artigue (Vicdessos, Auzat). Eau : oui ; partie hiver. Partie hiver conforme ; bien dégager neige et glace sous la porte en partant.",
+   "source": "refuges.info",
+   "depart": "Hameau de l'Artigue (Vicdessos, Auzat)",
+   "dplus": 1050,
+   "releve": {
+    "texte": "gardé de juin à septembre (+ printemps, week-ends de mai et octobre)",
+    "date": "2025-11"
+   }
+  },
+  "xl-etang-tort": {
+   "desc": "Cabane pastorale à 2342 m, Haute Ariège. Eau : pas d'eau proche ; poêle HS (conduit endommagé), pas de bois.",
+   "source": "pyrenees-refuges.com",
+   "releve": {
+    "texte": "fermée après vandalisme (janv. 2025)",
+    "date": "2025-01"
+   },
+   "alerte": {
+    "texte": "fermée après vandalisme (janv. 2025)",
+    "date": "2025-01",
+    "niveau": "fermee"
+   }
+  },
+  "xl-feixa": {
+   "desc": "Refuge gardé à 2162 m, Cerdagne. Eau : oui ; cheminée, bois. Gardiennage incertain : renseigne-toi avant de partir.",
+   "source": "pyrenees-refuges.com",
+   "releve": {
+    "texte": "inconnu ; en 2016, refuge payant (13 € la nuit, demi-pension possible)",
+    "date": "2016-08"
+   }
+  },
+  "xl-foratarruego": {
+   "desc": "Cabane non gardée à 1944 m, Sobrarbe. Eau : source ~300 m plus bas ; cheminée, bois disponible. Minuscule et charmante, au bord des précipices ; à éviter par orage.",
+   "source": "pyrenees-refuges.com",
+   "releve": {
+    "texte": "très bon",
+    "date": "2025-10"
+   }
+  },
+  "xl-fourcat": {
+   "desc": "Refuge gardé à 2360 m, Sabarthès. Eau : pas d'eau proche (2019) ; partie hiver sans cheminée. Bonne partie hiver pour les groupes.",
+   "source": "pyrenees-refuges.com",
+   "releve": {
+    "texte": "partie hiver propre, nombreux couchages et couvertures",
+    "date": "2025-11"
+   }
+  },
+  "xl-grava": {
+   "desc": "Cabane non gardée à 2119 m, Pyrénées catalanes. Un peu à l'écart du sentier. Eau : oui ; ni cheminée ni poêle. Pas d'avis écrit.",
+   "source": "pyrenees-refuges.com",
+   "releve": {
+    "texte": "entièrement rénovée, bien isolée",
+    "date": "2026-07"
+   }
+  },
+  "xl-hilette": {
+   "desc": "Cabane non gardée à 1800 m, Couserans. Depuis le parking de la Peyre (cirque de Cagateille). Eau : source < 100 m ; poêle, bois rare (dernier ramassage ~1h avant). Ne pas camper au bord de l'étang (crues après fortes pluies).",
+   "source": "refuges.info",
+   "depart": "Parking de la Peyre (cirque de Cagateille)",
+   "duree": "≈2h50 (1h douce puis 1h50 raide)",
+   "releve": {
+    "texte": "infos jugées périmées",
+    "date": "2022-11"
+   }
+  },
+  "xl-lacarde": {
+   "desc": "Cabane non gardée à 1993 m, Couserans. Eau : ruisseau et étang (à filtrer), parfois à sec ; poêle à bois ; poêle à pétrole HS ; bois à ~1h en contrebas : en monter. Pente raide : crampons et piolet en hiver.",
+   "source": "pyrenees-refuges.com",
+   "releve": {
+    "texte": "bon état ; souris",
+    "date": "2025-12"
+   }
+  },
+  "xl-lagues": {
+   "desc": "Cabane non gardée à 2035 m, Bigorre. Au bord du sentier balisé des lacs d'Ardiden. Eau : < 100 m ; poêle à bois (fume au démarrage), peu de bois autour, petite scie sur place. Porte capricieuse, sinon bonne nuit possible.",
+   "source": "refuges.info",
+   "releve": {
+    "texte": "ouverte ; loquet difficile : tirer la porte vers soi avant de glisser le verrou",
+    "date": "2024-03"
+   }
+  },
+  "xl-laiterine": {
+   "desc": "Cabane non gardée à 1710 m, Vallée d'Aspe / Ossau. Depuis un parking près de Laruns. Eau : source/ruisseau proche (à filtrer) ; cheminée, bois à ~5 min ou en lisière de forêt ; scie disparue. Bien entretenue ; berger en estive (prévoir une tente en août).",
+   "source": "pyrenees-refuges.com",
+   "duree": "≈4h30",
+   "releve": {
+    "texte": "bon état, confortable",
+    "date": "2026-01"
+   }
+  },
+  "xl-lapachouaou": {
+   "desc": "Cabane non gardée à 1800 m, Vallée d'Aspe. Sur la HRP, près du refuge d'Arlet. Eau : oui ; poêle et cheminée, aucun bois : en monter.",
+   "source": "pyrenees-refuges.com",
+   "releve": {
+    "texte": "signalée fermée le 06/06/2026",
+    "date": "2026-06"
+   },
+   "alerte": {
+    "texte": "signalée fermée le 06/06/2026",
+    "date": "2026-06",
+    "niveau": "fermee"
+   }
+  },
+  "xl-lapassa": {
+   "desc": "Cabane pastorale à 1850 m, Vallée d'Aspe. Eau : ruisseau potable à côté ; ni poêle ni cheminée. À viser hors estive.",
+   "source": "pyrenees-refuges.com",
+   "releve": {
+    "texte": "réservée au berger l'été (pas de nuit ni d'eau possible en août 2025) ; très propre hors saison",
+    "date": "2025-08"
+   }
+  },
+  "xl-larribet": {
+   "desc": "Refuge gardé à 2072 m, Val d'Azun. Depuis le parking de l'ancienne Maison du Parc (lac du Tech, D105). Eau : courante ; poêle dans la partie hiver, bois sur place (apporter allumettes). Partie hiver bien équipée ; accueil des gardiens apprécié en saison.",
+   "source": "refuges.info",
+   "depart": "Parking de l'ancienne Maison du Parc (lac du Tech, D105)",
+   "duree": "2h",
+   "dplus": 600,
+   "releve": {
+    "texte": "partie hiver ouverte et équipée, 2 dortoirs, 8 € la nuit",
+    "date": "2022-11"
+   }
+  },
+  "xl-larry": {
+   "desc": "Cabane non gardée à 1748 m, Béarn. Eau : source potable < 100 m ; poêle à bois, forêt proche. Très bon état en 2025, mais problème de punaises de lit récurrent.",
+   "source": "refuges.info",
+   "releve": {
+    "texte": "punaises de lit signalées le 27/08/2026 (parc national prévenu) ; fermeture annoncée en sept. 2025 pour le même problème",
+    "date": "2026-08"
+   },
+   "alerte": {
+    "texte": "punaises de lit signalées le 27/08/2026 (parc national prévenu) ; fermeture annoncée en sept. 2025 pour le même problème",
+    "date": "2026-08",
+    "niveau": "prudence"
+   }
+  },
+  "xl-lhurs": {
+   "desc": "Cabane pastorale à 1725 m, Vallée d'Aspe. Depuis Lescun (vallée d'Aspe). Eau : oui ; cheminée, plus de poêle. Accès hivernal remis en cause.",
+   "source": "pyrenees-refuges.com",
+   "releve": {
+    "texte": "cabane du bas (Claveranne/Lhurs) fermée depuis le 24/03/2026 ; cabane du haut (Pouey) partiellement ouverte",
+    "date": "2026-03"
+   },
+   "alerte": {
+    "texte": "cabane du bas (Claveranne/Lhurs) fermée depuis le 24/03/2026 ; cabane du haut (Pouey) partiellement ouverte",
+    "date": "2026-03",
+    "niveau": "prudence"
+   }
+  },
+  "xl-llassies": {
+   "desc": "Cabane pastorale à 2425 m, Ariège. Depuis le parking du Bouychet (Siguer) ou Vall de Sorteny (Andorre). Eau : source ~30 m ; poêle, ramasser le bois avant 1900 m (étangs de Peyregrand ou de Gnioure). Très longue marche depuis Siguer.",
+   "source": "refuges.info",
+   "depart": "Parking du Bouychet (Siguer) ou Vall de Sorteny (Andorre)",
+   "dplus": 1500,
+   "releve": {
+    "texte": "bien isolée, chauffe vite, éclairage électrique 18h-22h ; respecter les affaires du berger",
+    "date": "2024-11"
+   }
+  },
+  "xl-lourde": {
+   "desc": "Cabane non gardée à 1955 m, Gavarnie. Depuis le parking du barrage d'Ossoue, GR10. Eau : torrent, à traiter (ancienne source hors d'usage) ; cheminée d'usage incertain, pas de bois. Marmottes autour ; état ancien à confirmer.",
+   "source": "refuges.info",
+   "depart": "Parking du barrage d'Ossoue, GR10",
+   "duree": "30-40 min",
+   "releve": {
+    "texte": "une moitié propre, l'autre sale (2018)",
+    "date": "2021-08"
+   }
+  },
+  "xl-lurien": {
+   "desc": "Cabane non gardée à 2110 m, Béarn. Depuis Gabas, D431 le long du lac de Fabrèges, parking près d'un pylône ; ou depuis le train d'Artouste par le col du Lurien. Eau : < 100 m ; chauffage inconnu. Ne pas confondre avec une petite cabane en parpaings à 1697 m.",
+   "source": "refuges.info",
+   "depart": "Gabas, D431 le long du lac de Fabrèges, parking près d'un pylône ; ou depuis le train d'Artouste par le col du Lurien",
+   "releve": {
+    "texte": "grande cabane de chasseurs, très sommaire",
+    "date": "2022-08"
+   }
+  },
+  "xl-marterat": {
+   "desc": "Cabane non gardée à 2202 m, Couserans. Depuis le parking d'Ossese. Eau : point d'eau en montée, parfois sec fin d'été ; source ~500 m avant ; poêle à pétrole souvent HS, plus de cheminée, bois loin. État variable.",
+   "source": "pyrenees-refuges.com",
+   "depart": "Parking d'Ossese",
+   "duree": "≈4h",
+   "releve": {
+    "texte": "correcte, quelques travaux ; souris (2026) ; très dégradée en 2025",
+    "date": "2026-08"
+   }
+  },
+  "xl-maupas": {
+   "desc": "Refuge gardé à 2397 m, Luchonnais. Depuis la vallée du Lys. Eau : tuyau extérieur ; refuge gardé, chauffé. Salle un peu petite.",
+   "source": "pyrenees-refuges.com",
+   "releve": {
+    "texte": "gardé du 15 juin au 15 septembre, accès libre le reste de l'année",
+    "date": "2020-07"
+   }
+  },
+  "xl-niscoude": {
+   "desc": "Cabane non gardée à 1998 m, Vallée d'Aure. Eau : source au dernier virage avant la cabane ; cheminée, beaucoup de bois autour. Pas d'avis écrit.",
+   "source": "pyrenees-refuges.com",
+   "releve": {
+    "texte": "ouverte (photos d'octobre 2025)",
+    "date": "2025-10"
+   }
+  },
+  "xl-packe": {
+   "desc": "Cabane non gardée à 2495 m, Néouvielle. Sur le tour du Néouvielle. Eau : lac du Pourtet à ~400 m (filtre conseillé) ; poêle (changé vers 2023), bois rare ; participation de 8 €/pers. pour le bois. Bonne cabane d'altitude, attention aux souris.",
+   "source": "refuges.info",
+   "releve": {
+    "texte": "agréable et bien équipée ; souris : ranger la nourriture dans le placard",
+    "date": "2026-03"
+   }
+  },
+  "xl-petite-estibere": {
+   "desc": "Cabane non gardée à 1790 m, Vallée des Gaves. Eau : ruisseau tout proche ; ni cheminée ni bois. Petite cabane accueillante.",
+   "source": "pyrenees-refuges.com",
+   "releve": {
+    "texte": "ouverte, propre, sans courant d'air ; un peu de neige entre par le pignon ouest",
+    "date": "2024-12"
+   }
+  },
+  "xl-pinet": {
+   "desc": "Cabane non gardée à 1783 m, Bigorre. Au bord du GR10, ~500 m au sud du lac de Gaube. Eau : source < 100 m ; cheminée qui tire bien, bois rare (bois flotté derrière la cabane). Halte propre et appréciée par mauvais temps.",
+   "source": "refuges.info",
+   "releve": {
+    "texte": "ouverte, propre, conforme",
+    "date": "2025-01"
+   }
+  },
+  "xl-pomero": {
+   "desc": "Cabane non gardée à 1842 m, Val d'Aran. Secteur du passage de l'Escaleta et du port de la Picade. Eau : ruisseau proche (potabilité inconnue) ; cheminée, bois de l'autre côté du ruisseau (apporter une scie). Conforme à la description.",
+   "source": "pyrenees-refuges.com",
+   "releve": {
+    "texte": "ouverte, propre, excellent état",
+    "date": "2024-07"
+   }
+  },
+  "xl-port-urets": {
+   "desc": "Cabane pastorale à 2526 m, Val d'Aran. Eau : pas de point d'eau fiable (névés, source vers le sud-est) ; poêle en fonte, bois rare à monter. Confortable en 2023 mais dégradation récente.",
+   "source": "pyrenees-refuges.com",
+   "releve": {
+    "texte": "porte qui ferme mal et grande partie du mur est effondrée (sept. 2025)",
+    "date": "2025-09"
+   },
+   "alerte": {
+    "texte": "porte qui ferme mal et grande partie du mur est effondrée (sept. 2025)",
+    "date": "2025-09",
+    "niveau": "degradee"
+   }
+  },
+  "xl-portillon": {
+   "desc": "Refuge gardé à 2571 m, Luchonnais. Petit radiateur électrique (partie hiver). Accueil du gardien salué.",
+   "source": "pyrenees-refuges.com",
+   "releve": {
+    "texte": "gardé de juin à fin septembre",
+    "date": "2026-06"
+   }
+  },
+  "xl-pradel": {
+   "desc": "Cabane non gardée à 1671 m, Haute Ariège. Au bord de la route D25B du col de Pradel (non déneigée en hiver). Cheminée efficace, bois sous l'appentis (scie à apporter, recharger). Jolie halte, peu faite pour dormir.",
+   "source": "pyrenees-refuges.com",
+   "releve": {
+    "texte": "ouverte (peut être fermée l'été)",
+    "date": "2019-09"
+   }
+  },
+  "xl-pradettes": {
+   "desc": "Cabane non gardée à 1960 m, Haute Ariège. Depuis la vallée de l'Aston, parking au premier lacet au-dessus du barrage de Riète. Eau : < 100 m ; cheminée avec insert, peu de bois autour. Fonctionnelle, table extérieure.",
+   "source": "refuges.info",
+   "depart": "Vallée de l'Aston, parking au premier lacet au-dessus du barrage de Riète",
+   "releve": {
+    "texte": "rénovée, isolée, ouverte ; occupée en chasse ou en estive",
+    "date": "2024-08"
+   }
+  },
+  "xl-prat-baillat": {
+   "desc": "Cabane pastorale à 1685 m, Donezan. Eau : oui ; cheminée, bois, cuiseur économe. Avis très anciens.",
+   "source": "pyrenees-refuges.com",
+   "releve": {
+    "texte": "ouverte (2022) ; réservée au vacher en estive",
+    "date": "2022-01"
+   }
+  },
+  "xl-prat-cazeneuve": {
+   "desc": "Cabane non gardée à 2020 m, Luchonnais. Depuis Pont de Prat, par La Soula puis le long du lac de Pouchergues. Eau : source < 100 m ; poêle à bois. Montée difficile selon l'enneigement.",
+   "source": "refuges.info",
+   "depart": "Pont de Prat, par La Soula puis le long du lac de Pouchergues",
+   "duree": "≈5h (avec un peu de neige)",
+   "releve": {
+    "texte": "ouverte, assez propre",
+    "date": "2024-06"
+   }
+  },
+  "xl-rabiet": {
+   "desc": "Cabane non gardée à 2199 m, Néouvielle. ≈15 min sous le sentier du col de Rabiet (vers le refuge Packe), hors sentier ; panneau trompeur. Variante depuis le col de Pierrefitte en longeant le lac. Eau : lac et ruisseaux < 100 m ; cheminée, pas de bois à proximité. Plus calme que le refuge Packe ; propre et accueillante ; exiguë par mauvais temps.",
+   "source": "refuges.info",
+   "releve": {
+    "texte": "ouverte, propre",
+    "date": "2025-08"
+   }
+  },
+  "xl-rat": {
+   "desc": "Cabane pastorale à 2313 m, Sabarthès. Depuis le lac de Soulcem vers le port de Rat. Eau : inconnue ; pas de chauffage. Petit abri dans une cabane de berger.",
+   "source": "refuges.info",
+   "releve": {
+    "texte": "propre, bien isolée",
+    "date": "2023-08"
+   }
+  },
+  "xl-rieutort": {
+   "desc": "Cabane non gardée à 1825 m, Haute Ariège. Vallée d'Aston (barrage de Laparan) ou depuis le refuge du Rulhe. Eau : torrent tout proche ; cheminée qui tire moyennement, bois à apporter (forêt à 10 min). Sommaire mais fonctionnelle, cachée dans les rochers.",
+   "source": "refuges.info",
+   "releve": {
+    "texte": "ouverte, partie droite pour les randonneurs",
+    "date": "2025-07"
+   }
+  },
+  "xl-sabine": {
+   "desc": "Cabane non gardée à 1970 m, Haute Ariège. Depuis la cabane de Quioulès, par le plat de la Jasse (1773 m) puis le vallon de la Sabine. Eau : point d'eau < 100 m ; cheminée. Une remise de secours existe.",
+   "source": "refuges.info",
+   "releve": {
+    "texte": "remise voisine utilisable si plein ; pas de feu la nuit si quelqu'un y dort (fumée)",
+    "date": "2026-05"
+   }
+  },
+  "xl-saoutelle": {
+   "desc": "Cabane pastorale à 1680 m, Vallée d'Aspe. Poêle qui fonctionne. Conforme aux descriptions.",
+   "source": "pyrenees-refuges.com",
+   "releve": {
+    "texte": "ouverte et propre",
+    "date": "2025-05"
+   }
+  },
+  "xl-sarnes": {
+   "desc": "Cabane non gardée à 2257 m, Luchonnais. Eau : captage derrière la cabane (rebrancher le tuyau 10 m plus haut s'il se détache) ; pas de cheminée, gazinière à gaz. Vue appréciée sur le cirque.",
+   "source": "pyrenees-refuges.com",
+   "releve": {
+    "texte": "entretien annuel fait le 20/07/2026, bien tenue ; partie droite parfois occupée par le berger en août",
+    "date": "2026-07"
+   }
+  },
+  "xl-sausse": {
+   "desc": "Cabane non gardée à 1900 m, Gavarnie. Depuis le parking du barrage d'Ossoue (GR10) ou pont de Sausse (D128, 1688 m). Eau : torrent < 100 m, à traiter ; cheminée, pas de bois autour. Abri d'appoint, état ancien à confirmer.",
+   "source": "refuges.info",
+   "depart": "Parking du barrage d'Ossoue (GR10) ou pont de Sausse (D128, 1688 m)",
+   "duree": "45-50 min",
+   "releve": {
+    "texte": "propre mais humide (l'eau entre par la cheminée)",
+    "date": "2021-08"
+   }
+  },
+  "xl-senard": {
+   "desc": "Cabane non gardée à 1838 m, Haute Ariège. Eau : robinet sous une dalle côté ouest ; cheminée (fume avec du bois humide), bois en forêt, scie sur place. Confortable ; état ancien à confirmer.",
+   "source": "pyrenees-refuges.com",
+   "releve": {
+    "texte": "très propre",
+    "date": "2021-01"
+   }
+  },
+  "xl-tessoula": {
+   "desc": "Cabane non gardée à 1535 m, Haute Ariège. Depuis Le Castelet (Ax-les-Thermes), balisage GRP jaune et rouge. Eau : source souvent à sec dès fin juin ; cheminée. Petite cabane dans une prairie au bord du sentier.",
+   "source": "refuges.info",
+   "depart": "Le Castelet (Ax-les-Thermes), balisage GRP jaune et rouge",
+   "releve": {
+    "texte": "ouverte, bon état",
+    "date": "2024-11"
+   }
+  },
+  "xl-toue-larribet": {
+   "desc": "Orri à 1800 m, Val d'Azun. Un peu au-dessus du sentier du refuge de Larribet, à droite ; après la 2e passerelle, remonter la rive gauche du ruisseau. Eau : source < 100 m ; petite cheminée qui tire peut-être mal, bois sec présent (2023). Difficile à repérer en montée.",
+   "source": "refuges.info",
+   "releve": {
+    "texte": "propre, vue superbe",
+    "date": "2023-11"
+   }
+  },
+  "xl-traucadou": {
+   "desc": "Cabane non gardée à 1363 m, Sabarthès. Depuis Prat d'Albis (route parfois enneigée). Eau : source souvent tarie, récupérateur d'eau de pluie, ruisseau de la Caugue à ~500 m ; cheminée capricieuse, bois en réserve derrière. Bien équipée.",
+   "source": "pyrenees-refuges.com",
+   "depart": "Prat d'Albis (route parfois enneigée)",
+   "duree": "≈1h depuis le Prat d'Albis (dans la neige)",
+   "releve": {
+    "texte": "propre ; loquet cassé puis poignée et verrou remis (févr. 2026)",
+    "date": "2026-02"
+   }
+  },
+  "xl-tremul": {
+   "desc": "Cabane non gardée à 2029 m, Couserans. Cheminée, gaz (2010).",
+   "source": "pyrenees-refuges.com",
+   "releve": {
+    "texte": "fermée par l'ONF pour limiter la fréquentation (confirmé 2022, toujours fermée en 2024 et 2025)",
+    "date": "2025-09"
+   },
+   "alerte": {
+    "texte": "fermée par l'ONF pour limiter la fréquentation (confirmé 2022, toujours fermée en 2024 et 2025)",
+    "date": "2025-09",
+    "niveau": "fermee"
+   }
+  },
+  "xl-turguilla": {
+   "desc": "Cabane non gardée à 2067 m, Couserans. Piste au-dessus du parking de Gérac. Eau : source proche ; cheminée/poêle, très peu de bois. Propre, bien équipée, cadre sauvage.",
+   "source": "pyrenees-refuges.com",
+   "releve": {
+    "texte": "parfait état",
+    "date": "2025-10"
+   }
+  },
+  "xl-turon-ars": {
+   "desc": "Cabane non gardée à 1854 m, Couserans. Accès par une piste forestière. Eau : pas d'eau proche hormis la cascade (2025) ; poêle et cheminée, bois à prendre en sortie de forêt (~1h). Beaucoup de moustiques en été ; balises arrachées signalées.",
+   "source": "pyrenees-refuges.com",
+   "releve": {
+    "texte": "nettoyée, poêle remonté ; champignon au plafond (toit à revoir)",
+    "date": "2025-07"
+   }
+  },
+  "xl-urets": {
+   "desc": "Cabane non gardée à 1947 m, Couserans. Depuis Sentein (vallée du Biros), terminus de la route, parkings du Bocard d'Eylie. Eau : sources sur la montée, point d'eau à ~160 m ; ni poêle ni cheminée. Vue sur le port d'Urets ; montée par les anciennes mines d'Eylie.",
+   "source": "refuges.info",
+   "depart": "Sentein (vallée du Biros), terminus de la route, parkings du Bocard d'Eylie",
+   "releve": {
+    "texte": "ouverte, bien isolée mais bruyante par grand vent ; matelas du bas très abîmé",
+    "date": "2025-09"
+   }
+  },
+  "xl-venasque": {
+   "desc": "Refuge gardé à 2244 m, Luchonnais. Depuis l'Hospice de France (Luchon). Accueil apprécié.",
+   "source": "pyrenees-refuges.com",
+   "releve": {
+    "texte": "nouveau refuge bien équipé ; gardé de juin à fin septembre, partie hiver libre",
+    "date": "2026-09"
+   }
+  },
+  "xl-ventaillou": {
+   "desc": "Cabane pastorale à 2243 m, Couserans. Aucune info exploitable.",
+   "source": "pyrenees-refuges.com",
+   "releve": {
+    "texte": "indiquée « cabane fermée » sur la fiche (date inconnue), aucun avis",
+    "date": ""
+   },
+   "alerte": {
+    "texte": "indiquée « cabane fermée » sur la fiche (date inconnue), aucun avis",
+    "date": "",
+    "niveau": "fermee"
+   }
+  },
+  "xl-wallon": {
+   "desc": "Refuge gardé à 1865 m, Bigorre. Depuis Cauterets, grand parking du Pont d'Espagne, puis vallée du Marcadau. Eau : oui ; chauffage (refuge gardé). Rénovation et accueil appréciés.",
+   "source": "refuges.info",
+   "depart": "Cauterets, grand parking du Pont d'Espagne, puis vallée du Marcadau",
+   "releve": {
+    "texte": "rouvert après grosse rénovation",
+    "date": "2022-08"
+   }
+  }
+ }
+}
