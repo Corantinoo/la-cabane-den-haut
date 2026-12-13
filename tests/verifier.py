@@ -71,6 +71,7 @@ async def main():
             if await pg.is_visible("#modalBienvenue"):
                 await pg.click("[data-bv=ok]")
             ok(await pg.evaluate("document.body.classList.contains('partage')"), "mode public actif")
+            ok(await pg.evaluate("!!document.querySelector('meta[name=robots][content*=noindex]')"), "bêta : la page demande à ne pas être référencée")
             n = await pg.evaluate("document.querySelectorAll('#list .card').length")
             ok(n == len(d["cabanes"]) or (n > 0 and len(d["cabanes"]) > 0), f"liste des cabanes affichée ({n} / {len(d['cabanes'])})")
             ng = await pg.evaluate("document.querySelectorAll('.leaflet-marker-icon.groupe').length")
@@ -94,8 +95,10 @@ async def main():
                 await pg.evaluate(f"location.hash = '#{page}'")
                 await pg.wait_for_timeout(250)
                 vis = await pg.evaluate("[...document.querySelectorAll('.page')].filter(x => !x.hidden).map(x => x.id)")
+                if page == "apropos":
+                    ok(not await pg.evaluate("document.body.innerText.includes('à compléter]')"), "À propos : mentions légales complètes")
                 ok(len(vis) == 1, f"page {page} affichée")
-                large = await pg.evaluate("document.documentElement.scrollWidth > innerWidth + 1")
+                large = await pg.evaluate("document.documentElement.scrollWidth > innerWidth + 1 || [...document.querySelectorAll('.main, .top, .page:not([hidden])')].some(e => e.getBoundingClientRect().right > innerWidth + 1)")
                 ok(not large, f"page {page} sans défilement horizontal")
                 await pg.screenshot(path=str(CAPT / f"{nom}-{page}.png"))
             if d["cabanes"]:

@@ -38,6 +38,11 @@ def donnees() -> str:
         d["site"] = {**(d.get("site") or {}), **s}
         if s.get("auteur"):
             d["par"] = s["auteur"]
+    sensibles = set((d.get("site") or {}).get("cabanes_sensibles") or [])
+    for c in d.get("cabanes", []):   # cabanes fragiles : la position exacte ne quitte jamais le dépôt
+        if c.get("id") in sensibles and c.get("lat") is not None:
+            c["lat"], c["lng"], c["approx"] = round(c["lat"], 2), round(c["lng"], 2), True
+            c.pop("trace", None); c.pop("departLat", None); c.pop("departLng", None)
     return json.dumps(d, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
 
 

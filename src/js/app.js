@@ -732,7 +732,8 @@ function rendreDetail(){
       ${c.lien ? `<a class="btn ghost" href="${esc(c.lien)}" target="_blank" rel="noopener" title="Ouvrir la fiche ${esc(src)} dans un nouvel onglet">Fiche ${esc(src)} <span aria-hidden="true">↗</span></a>` : ""}
       ${c.lat != null ? `<button class="btn ghost" type="button" id="d3D"><svg><use href="#i-sommet"/></svg>Vue 3D</button>` : ""}
     </div>
-    ${c.lat != null ? `<p class="voir">Voir le point exact : <a href="${lienGoogleMaps(c)}" target="_blank" rel="noopener">Google Maps ↗</a> · <a href="${lienGoogleEarth(c)}" target="_blank" rel="noopener">Google Earth ↗</a></p>` : ""}
+    ${c.approx ? `<p class="voir">Position approximative, à environ 1 km : cette cabane est fragile, on ne publie pas son point exact.</p>` : ""}
+    ${c.lat != null && !c.approx ? `<p class="voir">Voir le point exact : <a href="${lienGoogleMaps(c)}" target="_blank" rel="noopener">Google Maps ↗</a> · <a href="${lienGoogleEarth(c)}" target="_blank" rel="noopener">Google Earth ↗</a></p>` : ""}
     ${c.statut==="afaire" && !modePartage ? `<div class="blk"><h4>Mon envie</h4><div>${c.envie?etoiles(c.envie):'<span class="hint">Pas encore notée</span>'}</div></div>` : ""}
     <div class="blk"><h4>Sur place</h4>
       ${faitsHtml(c) || `<p class="hint">Pas encore d'information sur l'équipement.</p>`}

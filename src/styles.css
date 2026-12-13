@@ -395,6 +395,8 @@ input[type=number]{font-variant-numeric:tabular-nums}
 .note-blk .stars.pot,.stars.pot{color:var(--or);letter-spacing:1px}
 .note-blk .stars.pot i,.stars.pot i{font-style:normal;color:var(--or);opacity:.75}
 .pot-mini{font-size:12.5px;font-weight:700;color:var(--or);border:1px dashed var(--or);border-radius:99px;padding:0 7px;white-space:nowrap}
+.beta{display:inline-block;font:800 10px/1 var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--or);border:1px solid var(--or);border-radius:99px;padding:3px 6px;margin-left:6px;vertical-align:middle}
+.rail-brand .beta{margin:4px 0 0}
 /* Pastilles de regroupement */
 .groupe{display:flex;align-items:center;justify-content:center;border-radius:50%;background:var(--forest);color:#fff;
   border:3px solid var(--bg);box-shadow:0 2px 8px rgba(0,0,0,.3);font:700 14px/1 var(--body);cursor:pointer}
@@ -700,7 +702,8 @@ a.ct-lien:hover{background:var(--panel-3)}
   .med-det{position:static}
   .rail .nav svg{width:21px;height:21px}
   header.top{padding:8px 12px;min-height:56px;flex-wrap:nowrap}
-  .top .brand-m{display:flex;align-items:center;gap:8px;font:italic 500 19px var(--display);white-space:nowrap;background:none;border:0;padding:0;cursor:pointer;color:var(--ink)}
+  .top .brand-m .beta{display:none}
+  .top .brand-m{min-width:0;overflow:hidden;display:flex;align-items:center;gap:8px;font:italic 500 19px var(--display);white-space:nowrap;background:none;border:0;padding:0;cursor:pointer;color:var(--ink)}
   .top .brand-m svg{width:24px;height:24px;color:var(--or)}
   .tagline{display:none}
   .tools{gap:6px;flex-wrap:nowrap}
