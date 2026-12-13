@@ -1408,6 +1408,14 @@ function routerHash(){
   return false;
 }
 window.addEventListener("hashchange", routerHash);
+/* Écran d'accueil (src/js/accueil.js) : on arrive sur la carte à l'endroit de la chaîne qu'on regardait */
+addEventListener("accueil-entrer", e => {
+  const d = e.detail || {};
+  if (d.page) return allerPage(d.page);
+  allerPage("carte");
+  if (d.cabaneId && cabanes.some(c => c.id === d.cabaneId)) return ouvrirDetail(d.cabaneId, true);
+  if (d.lat != null) map.setView([d.lat, d.lng], innerWidth < 720 ? 10 : 11, {animate: false});
+});
 
 /* ================= Vue 3D (MapLibre, chargée seulement à la demande) ================= */
 const ML_VER = "4.7.1";
@@ -2535,6 +2543,8 @@ function libellesMode(){
 const KEY_BV = modePartage ? "le-bon-toit-bienvenue" : "carnet-cabanes-bienvenue";
 function bienvenue(){
   if (lsGet(KEY_BV)) return;
+  if (document.readyState === "loading") return addEventListener("DOMContentLoaded", bienvenue, {once: true});   // l'écran d'accueil (script suivant) s'est décidé
+  if (document.body.classList.contains("accueil-ouvert")){ addEventListener("accueil-ferme", bienvenue, {once: true}); return; }   // après l'écran d'accueil
   const perso = cabanes.filter(c => !c.exemple).length;
   if (!modePartage && perso) { lsSet(KEY_BV, "1"); return; }
   const n = cabanes.length;

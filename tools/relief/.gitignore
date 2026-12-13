@@ -1,0 +1,6 @@
+tuiles/
+out/
+provisoire.json
+grille.npz
+pyrenees.json
+__pycache__/

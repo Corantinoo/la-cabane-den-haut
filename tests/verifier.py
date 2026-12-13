@@ -31,7 +31,9 @@ def serveur():
     return f"http://127.0.0.1:{s.server_port}/"
 
 
-async def bloquer_exterieur(ctx, base):
+async def bloquer_exterieur(ctx, base, accueil=False):
+    if not accueil:   # l'écran d'accueil a sa propre vérification ; ailleurs on arrive directement sur la carte
+        await ctx.add_init_script("try{sessionStorage.setItem('cabanes-accueil-vu','1')}catch(e){}")
     async def h(route):
         u = route.request.url
         await (route.continue_() if u.startswith((base, "data:", "blob:")) else route.abort())
@@ -78,7 +80,8 @@ async def main():
     verifier_pages_fixes()
     base = serveur()
     async with async_playwright() as p:
-        b = await p.chromium.launch()
+        # WebGL logiciel (SwiftShader) pour vérifier l'écran d'accueil en 3D sans carte graphique
+        b = await p.chromium.launch(args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
         for nom, vue in [("bureau", {"width": 1360, "height": 860}), ("mobile", {"width": 390, "height": 844})]:
             print(f"Site public · {nom}")
             ctx = await b.new_context(viewport=vue, is_mobile=nom == "mobile", has_touch=nom == "mobile")
@@ -233,6 +236,39 @@ async def main():
         ok(any(r[0] == "moderation/7" and r[1] == {"decision": "publier"} for r in recus), "« Publier » envoie la décision au serveur")
         await pg.screenshot(path=str(CAPT / "bureau-moderation.png"), full_page=False)
         ok(not errs, "aucune erreur JavaScript" + (f" : {errs[:3]}" if errs else ""))
+        await ctx.close()
+        print("Écran d'accueil (panorama 3D)")
+        for nom, vue in [("bureau", {"width": 1366, "height": 820}), ("mobile", {"width": 390, "height": 800})]:
+            ctx = await b.new_context(viewport=vue, is_mobile=nom == "mobile", has_touch=nom == "mobile")
+            await bloquer_exterieur(ctx, base, accueil=True)
+            pg, errs = await ctx.new_page(), []
+            pg.on("pageerror", lambda e: errs.append(str(e)))
+            await pg.goto(base + "index.html")
+            webgl = await pg.evaluate("!!document.createElement('canvas').getContext('webgl2')")
+            if not webgl:
+                ok(await pg.is_hidden("#accueil"), f"{nom} : sans WebGL 2, pas d'écran d'accueil, la carte s'affiche directement")
+                await ctx.close(); continue
+            ok(await pg.is_visible("#accueil"), f"{nom} : l'écran d'accueil s'affiche à l'arrivée")
+            await pg.wait_for_function("document.querySelector('#accueil').classList.contains('pret')", timeout=20000)
+            await pg.wait_for_timeout(5500)
+            await pg.screenshot(path=str(CAPT / f"{nom}-accueil.png"))
+            await pg.evaluate("Accueil.aller(152)"); await pg.wait_for_timeout(2500)
+            noms = await pg.evaluate("Accueil.sommetsLegendes()")
+            ok("Vignemale" in noms, f"{nom} : les sommets visibles sont légendés ({', '.join(noms) or 'aucun'})")
+            reg = await pg.evaluate("document.getElementById('acRegion').textContent")
+            ok(bool(reg), f"{nom} : la frise indique la région traversée ({reg})")
+            mesure = await pg.evaluate("(() => { const r = document.querySelector('#accueil .ac-entrer').getBoundingClientRect(), f = document.getElementById('acFrise').getBoundingClientRect(); return [r.right <= innerWidth, f.left >= 0 && f.right <= innerWidth, r.bottom <= f.top || r.top >= f.bottom]; })()")
+            ok(all(mesure), f"{nom} : boutons et frise tiennent dans l'écran sans se chevaucher {mesure}")
+            await pg.click("#acEntrer")
+            await pg.wait_for_timeout(1900)
+            ok(await pg.is_hidden("#accueil") and await pg.is_visible("#map"), f"{nom} : « Entrer sur la carte » plonge vers la carte")
+            vu = await pg.evaluate("sessionStorage.getItem('cabanes-accueil-vu')")
+            ok(vu == "1", f"{nom} : l'écran d'accueil n'est montré qu'une fois par session")
+            ok(not errs, f"{nom} : aucune erreur JavaScript" + (f" : {errs[:3]}" if errs else ""))
+            await ctx.close()
+        ctx = await b.new_context(); await bloquer_exterieur(ctx, base, accueil=True)
+        pg = await ctx.new_page(); await pg.goto(base + "index.html#culture"); await pg.wait_for_timeout(600)
+        ok(await pg.is_hidden("#accueil"), "avec une ancre (lien vers une page ou une cabane), on arrive directement dessus")
         await ctx.close()
         print("Carnet personnel vierge")
         ctx = await b.new_context()

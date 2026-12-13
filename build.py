@@ -23,7 +23,8 @@ def page(donnees_json: str = "") -> str:
         "\n</head>\n<body>\n", lire("src/icones.html"), lire("src/page.html"),
         '<script type="application/json" id="donneesPartagees">', donnees_json, "</script>\n",
         "<script>", lire("vendor/leaflet.js"), "\n</script>\n",
-        "<script>\n", app, "</script>\n</body>\n</html>\n",
+        "<script>\n", app, "</script>\n",
+        "<script>\n", lire("src/js/accueil.js"), "</script>\n</body>\n</html>\n",
     ])
 
 
@@ -79,6 +80,8 @@ def main():
     photos = RACINE / "data/photos"
     if photos.exists():
         shutil.copytree(photos, dist / "photos")
+    if (RACINE / "public/relief").exists():   # altitudes de l'écran d'accueil (chargées par lui seul)
+        shutil.copytree(RACINE / "public/relief", dist / "relief")
     for f in ("_headers", "robots.txt", "confidentialite.html"):
         if (RACINE / "public" / f).exists():
             shutil.copy(RACINE / "public" / f, dist / f)

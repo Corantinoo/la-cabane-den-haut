@@ -762,3 +762,47 @@ a.ct-lien:hover{background:var(--panel-3)}
 .pin.fermee .h{fill:#fff}
 .pin.fermee svg{opacity:.85}
 .pin.fermee::after{content:"×";background:#5E5A52;font-size:13px}
+
+/* ================= Écran d'accueil (panorama 3D des Pyrénées) ================= */
+body.accueil-ouvert{overflow:hidden}
+#accueil{position:fixed;inset:0;z-index:2000;background:#1B302D;color:var(--forest);overflow:hidden;transition:opacity .6s ease}
+#accueil[hidden]{display:none}
+#accueil.fondu{opacity:0;pointer-events:none}
+#accueil .ac-plein{position:absolute;inset:0;width:100%;height:100%;display:block}
+#acDessus{touch-action:pan-y;cursor:grab;outline:none}
+#accueil .ac-titre{position:absolute;left:clamp(24px,6vw,96px);top:clamp(56px,9vh,100px);max-width:560px;pointer-events:none}
+#accueil h1{margin:0;font:600 clamp(38px,5vw,72px)/.95 "Fraunces",Georgia,serif;letter-spacing:-.02em;opacity:0;transform:translateY(14px);animation:acMonte 1.2s .9s cubic-bezier(.2,.7,.2,1) forwards}
+#accueil h1 i{font-style:italic;font-weight:400;color:var(--or)}
+#accueil .ac-titre p{margin:14px 0 0;max-width:36ch;font-size:clamp(15px,1.35vw,17px);line-height:1.45;opacity:0;animation:acMonte 1s 1.5s forwards}
+#accueil .ac-entrer{position:absolute;left:clamp(24px,6vw,96px);top:calc(clamp(56px,9vh,100px) + clamp(38px,5vw,72px)*1.9 + 100px);display:flex;flex-wrap:wrap;gap:10px;opacity:0;animation:acMonte 1s 2.4s forwards}
+#accueil .ac-btn{font:800 15px "Nunito Sans",sans-serif;border:0;border-radius:99px;padding:14px 24px;cursor:pointer;background:var(--forest);color:#F4EDDF;box-shadow:0 6px 24px rgba(0,0,0,.22)}
+#accueil .ac-btn.clair{background:rgba(244,237,223,.92);color:var(--forest)}
+#accueil button:focus-visible{outline:3px solid var(--or);outline-offset:3px}
+#accueil .ac-heure{position:absolute;right:clamp(20px,4vw,56px);top:clamp(56px,9vh,100px);text-align:right;pointer-events:none;opacity:0;animation:acMonte 1s 1.8s forwards}
+#accueil .ac-heure b{display:block;font:italic 400 clamp(34px,4vw,54px)/1 "Fraunces",serif;letter-spacing:-.01em}
+#accueil .ac-heure span{display:block;margin-top:6px;font:italic 400 17px "Fraunces",serif}
+#accueil .ac-heure small{display:block;margin-top:4px;font:700 11px "Nunito Sans",sans-serif;letter-spacing:.12em;text-transform:uppercase;opacity:.75}
+#accueil.nuit .ac-titre,#accueil.nuit .ac-heure{color:#F4EDDF}
+#accueil .ac-frise{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);width:min(560px,calc(100% - 24px));display:grid;grid-template-columns:auto 1fr auto auto;gap:6px 8px;align-items:center;
+  background:rgba(244,237,223,.92);border-radius:16px;padding:8px 10px;box-shadow:0 6px 24px rgba(0,0,0,.2);opacity:0;animation:acParait 1s 3s forwards}
+#accueil .ac-frise .piste{position:relative;height:34px}
+#accueil .ac-frise canvas{position:absolute;inset:0;width:100%;height:100%;cursor:pointer;touch-action:none}
+#accueil .ac-frise .fenetre{position:absolute;top:-2px;bottom:-2px;border:2px solid var(--or);border-radius:6px;background:rgba(181,117,31,.12);pointer-events:none}
+#accueil .ac-frise button{width:34px;height:34px;border-radius:50%;border:0;background:var(--forest);color:#F4EDDF;font:800 12px "Nunito Sans",sans-serif;cursor:pointer;display:grid;place-items:center}
+#accueil .ac-frise button svg{width:12px;height:12px;fill:currentColor}
+#accueil .ac-frise .bas{grid-column:1/-1;display:flex;justify-content:space-between;font:700 10.5px "Nunito Sans",sans-serif;letter-spacing:.12em;text-transform:uppercase;color:rgba(35,57,45,.78)}
+#accueil #acRegion{font:italic 400 14px "Fraunces",serif;letter-spacing:0;text-transform:none;color:var(--forest)}
+#acBulle{position:absolute;transform:translate(-50%,-100%);background:var(--forest);color:#F4EDDF;padding:6px 10px;border-radius:10px;font-size:13px;pointer-events:none;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+#acBulle b{display:block;font:600 14px "Fraunces",serif}#acBulle span{opacity:.85;font-size:12px}
+#accueil.sortie .ac-titre,#accueil.sortie .ac-entrer,#accueil.sortie .ac-heure,#accueil.sortie .ac-frise{opacity:0!important;transition:opacity .4s;animation:none}
+@keyframes acMonte{to{opacity:1;transform:none}}
+@keyframes acParait{to{opacity:1}}
+@media (max-width:719px){
+  #accueil .ac-titre{left:0;right:0;top:56px;text-align:center;max-width:none;padding:0 20px}
+  #accueil .ac-titre p{margin-left:auto;margin-right:auto}
+  #accueil .ac-heure{left:0;right:0;top:226px;text-align:center}
+  #accueil .ac-heure b{display:inline;font-size:28px}#accueil .ac-heure span{display:inline;margin-left:8px;font-size:15px}
+  #accueil .ac-entrer{left:0;right:0;top:auto;bottom:104px;justify-content:center}
+  #accueil .ac-frise{bottom:12px}
+}
+@media (prefers-reduced-motion: reduce){#accueil h1,#accueil .ac-titre p,#accueil .ac-entrer,#accueil .ac-heure,#accueil .ac-frise{animation-duration:.01s;animation-delay:0s}}
