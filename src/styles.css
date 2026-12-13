@@ -613,6 +613,24 @@ table.rk{width:100%;border-collapse:collapse;font-size:14.5px;min-width:720px}
 .med-t b{font-size:14.5px}
 .med-t small{font-size:12.5px;color:var(--muted);font-weight:700}
 .med.ok .med-t small{color:var(--ok)}
+/* Médailles v2 : rareté, niveaux, rang */
+.med.ok.r-commune .med-ic,.med-ic.ok.r-commune{background:var(--forest-2);color:#E9B262}
+.med.ok.r-rare .med-ic,.med-ic.ok.r-rare{background:var(--or);color:#fff}
+.med.ok.r-legendaire .med-ic,.med-ic.ok.r-legendaire{background:#2E3F66;color:#F3D58C}
+.med.ok.r-souvenir .med-ic,.med-ic.ok.r-souvenir{background:var(--panel-3);color:var(--brun);border:2px dashed var(--brun)}
+.niveaux{list-style:none;margin:0;padding:0;display:grid;gap:4px;width:100%}
+.niveaux li{display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
+.niveaux li b{font-family:var(--display);width:28px;color:var(--brun)}
+.niveaux li em{margin-left:auto;font-style:normal;font-weight:800;color:var(--ok)}
+.niveaux li.fait b{color:var(--ok)}
+.rang{display:flex;flex-wrap:wrap;gap:18px 28px;align-items:center;padding:18px 22px;margin:0 0 22px}
+.rang-nom{display:block;font:600 30px/1.1 var(--display)}
+.rang-barre{flex:1 1 320px;min-width:0}
+.rang-noms{display:flex;justify-content:space-between;gap:6px;font-size:12.5px;color:var(--muted);flex-wrap:wrap}
+.rang-noms .on{color:var(--ink);font-weight:800}
+.rang-jauge{height:8px;border-radius:9px;background:var(--line);overflow:hidden;margin:8px 0}
+.rang-jauge i{display:block;height:100%;background:var(--faite)}
+.med-cats > section > .hint{margin:-6px 0 10px}
 .med-det{flex:1 1 280px;padding:22px;display:grid;gap:10px;justify-items:start;position:sticky;top:12px}
 .med-det h3{margin:0;font:600 26px/1.1 var(--display)}
 .med-det p{margin:0;line-height:1.5}

@@ -2121,41 +2121,60 @@ let historique = []; try { historique = JSON.parse(lsGet(KEY_HIST)) || []; } cat
 function majAvatar(){ const a = $("#railAvatar"); if (a) a.textContent = (profil.pseudo || "?").trim().charAt(0).toUpperCase() || "?"; }
 function sauverProfil(){ lsSet(KEY_PROFIL, JSON.stringify(profil)); if (profil.pseudo) lsSet(KEY_PSEUDO, profil.pseudo); majAvatar(); }
 function ajouterHist(x){ historique.unshift(x); historique = historique.slice(0, 300); lsSet(KEY_HIST, JSON.stringify(historique)); }
-const CAT_MED = {s:["Saisons et fêtes","i-neige"], a:["Altitude et itinérance","i-sommet"], m:["Coups de main","i-main"], d:["Découvertes et sagesse","i-boussole"]};
-const MEDAILLES = [
-  {id:"hiver", cat:"s", nom:"Nuit d'hiver", desc:"Une nuit en cabane entre décembre et mars.", auto:x => x.nuits.some(n => [12,1,2,3].includes(n.mois)), alerte:"En hiver, la montagne demande de l'expérience : lis le bulletin d'avalanche et ne pars pas seul si tu débutes."},
-  {id:"noel", cat:"s", nom:"Réveillon en cabane", desc:"Passer la nuit du 24 ou du 25 décembre là-haut.", auto:x => x.nuits.some(n => n.md === "12-24" || n.md === "12-25")},
-  {id:"nouvelan", cat:"s", nom:"Nuit du Nouvel An", desc:"Passer la nuit du 31 décembre en cabane.", auto:x => x.nuits.some(n => n.md === "12-31" || n.md === "01-01")},
-  {id:"lever", cat:"s", nom:"Lever de soleil", desc:"Voir le jour se lever depuis une cabane."},
-  {id:"packe", cat:"s", nom:"Packe pour Pâques", desc:"Rejoindre le refuge Packe, dans le Néouvielle, le week-end de Pâques.", alerte:"Le refuge est à 2 495 m : à Pâques, c'est encore la montagne d'hiver, avec neige et risque d'avalanche."},
-  {id:"alt2000", cat:"a", nom:"Au-dessus de 2 000 m", desc:"Une nuit dans une cabane au-dessus de 2 000 m.", auto:x => x.nuits.some(n => n.alt >= 2000)},
-  {id:"alt2500", cat:"a", nom:"Au-dessus de 2 500 m", desc:"Une nuit dans une cabane au-dessus de 2 500 m.", auto:x => x.nuits.some(n => n.alt >= 2500)},
-  {id:"affilee", cat:"a", nom:"Deux cabanes d'affilée", desc:"Deux nuits de suite, dans deux cabanes différentes.", auto:x => x.nuits.some(a => x.nuits.some(b => b.cid !== a.cid && Math.round((b.t - a.t) / 864e5) === 1))},
-  {id:"massifs", cat:"a", nom:"Cinq massifs", desc:"Dormir dans cinq massifs différents.", auto:x => x.massifs >= 5, prog:x => `${Math.min(x.massifs,5)} sur 5`},
-  {id:"reserve", cat:"m", nom:"Refaire la réserve", desc:"Ramasser du bois mort pour les suivants."},
-  {id:"reparation", cat:"m", nom:"Petite réparation", desc:"Réparer un élément de la cabane : une charnière, un volet, une planche."},
-  {id:"don", cat:"m", nom:"Un don utile", desc:"Laisser un objet qui servira : bougies, casserole, balai…"},
-  {id:"sentinelle", cat:"m", nom:"Sentinelle", desc:"Signaler l'état de 10 cabanes sur le site.", contrib:true, auto:x => x.nb.sig >= 10, prog:x => `${Math.min(x.nb.sig,10)} sur 10`},
-  {id:"eclaireur", cat:"m", nom:"Éclaireur", desc:"Proposer une cabane pour le carnet.", contrib:true, auto:x => x.nb.prop >= 1},
-  {id:"conteur", cat:"m", nom:"Conteur", desc:"Proposer un texte pour le coin culture.", contrib:true, auto:x => x.nb.culture >= 1},
-  {id:"flambee", cat:"d", nom:"Une flambée", desc:"Un feu dans une cabane équipée d'une cheminée, avec du bois mort."},
-  {id:"sage", cat:"d", nom:"Le sage", desc:"Avoir attendu à l'abri que le mauvais temps passe, ou su renoncer à temps."},
-  {id:"orri", cat:"d", nom:"Découvrir un orri", desc:"Visiter un orri, sans y dormir et sans déplacer une pierre."}
-];
+/* Catalogue des médailles v2 (généré depuis le catalogue validé le 13/12/2026, voir docs du projet) */
+const FAMILLES_MED = [{"id": "ascensionner", "nom": "Monter et dormir là-haut", "sous": "Les nuits, les lieux, les saisons."}, {"id": "vivre", "nom": "L'art de la cabane", "sous": "Ce qu'on fait une fois arrivé, et ce qu'on laisse derrière soi."}, {"id": "sentir", "nom": "Regarder, apprendre", "sous": "La montagne vue, comprise, racontée."}, {"id": "ecrire", "nom": "Coup de main au carnet", "sous": "Ce que tu apportes aux autres randonneurs."}, {"id": "souvenirs", "nom": "Souvenirs", "sous": "Des moments qu'on ne cherche pas. Ils ne comptent pas pour le rang."}];
+const MEDAILLES = [{"id": "hiver","f": "ascensionner","nom": "Nuit d'hiver","r": "rare","desc": "Dormir en cabane entre décembre et mars.","niv": ["1 nuit","5 nuits","15 nuits"],"ic": "i-neige","alerte": "L'hiver demande de l'expérience. La veille, lis le bulletin d'avalanche (BERA). Emporte DVA, pelle et sonde et sache t'en servir. Ne pars pas seul si tu débutes. Une porte peut être bloquée par la neige : vérifie qu'un accès reste possible.","seuils": [1,5,15]},{"id": "altitude","f": "ascensionner","nom": "Au-dessus de 2 000 m","r": "rare","desc": "Dormir dans une cabane au-dessus de 2 000 m.","niv": ["1 nuit","5 nuits","15 nuits"],"ic": "i-sommet","alerte": "Là-haut, la météo tourne vite. En été, les orages arrivent souvent l'après-midi : sois à la cabane avant. Le froid de la nuit surprend même en août.","seuils": [1,5,15]},{"id": "collection","f": "ascensionner","nom": "Collectionneur de toits","r": "commune","desc": "Dormir dans des cabanes différentes.","niv": ["5 cabanes","15 cabanes","30 cabanes"],"ic": "i-toit","seuils": [5,15,30]},{"id": "massifs","f": "ascensionner","nom": "D'un massif à l'autre","r": "commune","desc": "Dormir dans des massifs différents.","niv": ["3 massifs","5 massifs","10 massifs"],"ic": "i-carte","seuils": [3,5,10]},{"id": "itinerance","f": "ascensionner","nom": "Itinérance","r": "rare","desc": "Enchaîner les nuits, chaque soir dans une cabane différente.","niv": ["2 nuits d'affilée","3 nuits","5 nuits"],"ic": "i-route","alerte": "Sur plusieurs jours, la fatigue s'accumule. Repère à l'avance des échappatoires vers la vallée et laisse ton itinéraire à un proche.","seuils": [2,3,5]},{"id": "saisons","f": "ascensionner","nom": "Quatre saisons","r": "rare","desc": "Dormir en cabane à chaque saison.","niv": ["2 saisons","les 4 saisons","les 4 saisons dans la même cabane"],"ic": "i-feuille"},{"id": "frontiere","f": "ascensionner","nom": "Des deux côtés","r": "commune","desc": "Dormir côté français et côté espagnol.","niv": ["les deux versants","+ l'Andorre"],"ic": "i-flag","alerte": "De l'autre côté, le numéro d'urgence reste le 112. Prends ta carte d'identité et vérifie ton assurance secours."},{"id": "seul","f": "ascensionner","nom": "Seul là-haut","r": "rare","desc": "Une nuit seul dans une cabane.","niv": [],"ic": "i-lune","alerte": "Seul, personne ne donnera l'alerte à ta place. Dis toujours à quelqu'un où tu vas et quand tu redescends. Prends de quoi passer une nuit de plus."},{"id": "packe","f": "ascensionner","nom": "Packe pour Pâques","r": "legendaire","desc": "Rejoindre le refuge Packe, dans le Néouvielle, le week-end de Pâques.","niv": [],"ic": "i-medaille","alerte": "À 2 495 m, Pâques c'est encore l'hiver : neige et risque d'avalanche. Mêmes précautions qu'en hiver."},{"id": "tempete","f": "ascensionner","nom": "Nuit de tempête","r": "legendaire","desc": "Passer la nuit en cabane pendant une tempête : vent, pluie ou neige qui tape sur le toit.","niv": ["1 nuit","3 nuits","5 nuits"],"ic": "w-orage","alerte": "Pour randonneurs expérimentés. Consulte la météo de montagne et le bulletin d'avalanche, sois à l'abri avant l'arrivée du gros temps, et prévois de quoi rester bloqué une nuit de plus. Si la tempête tombe pendant la montée, faire demi-tour reste la meilleure décision."},{"id": "neige","f": "ascensionner","nom": "Sous la neige","r": "rare","desc": "Voir la neige tomber depuis la cabane, ou se réveiller sous la neige fraîche.","niv": ["1 fois","3 fois","10 fois"],"ic": "w-neige","alerte": "La neige fraîche efface les traces et le sentier, et elle charge les pentes. Garde une carte ou un GPS pour la descente, et renseigne-toi sur le risque d'avalanche avant de repartir."},{"id": "flambee","f": "vivre","nom": "Une flambée","r": "commune","desc": "Un feu dans une cabane équipée d'un poêle ou d'une cheminée.","niv": ["1 feu","10 feux","30 feux"],"ic": "i-feu","alerte": "Bois mort uniquement, jamais d'arbre vivant. Garde une aération ouverte : dans une petite cabane, le monoxyde de carbone tue sans prévenir. Ne laisse jamais le feu sans surveillance."},{"id": "reserve","f": "vivre","nom": "Refaire la réserve","r": "commune","desc": "Ramasser du bois mort pour les suivants.","niv": ["1 fois","5 fois","20 fois"],"ic": "i-bois"},{"id": "propre","f": "vivre","nom": "Plus propre qu'en arrivant","r": "commune","desc": "Redescendre des déchets laissés par d'autres.","niv": ["1 fois","5 fois","20 fois"],"ic": "i-arbre"},{"id": "reparation","f": "vivre","nom": "Petite réparation","r": "rare","desc": "Réparer un élément : une charnière, un volet, une planche.","niv": ["1 réparation","3","10"],"ic": "i-cle","alerte": "Pas de travaux sur la structure ni sur le conduit de cheminée. Pour un vrai problème, préviens le propriétaire (commune, ONF, groupement pastoral) via « Signaler »."},{"id": "don","f": "vivre","nom": "Un don utile","r": "commune","desc": "Laisser un objet qui servira : bougies, casserole, balai…","niv": ["1 don","5 dons"],"ic": "i-main"},{"id": "livre","f": "vivre","nom": "Le cahier de la cabane","r": "commune","desc": "Écrire un mot dans le cahier ou le livre d'or.","niv": ["1 mot","10 mots","25 mots"],"ic": "i-livre"},{"id": "repas","f": "vivre","nom": "Repas d'en haut","r": "commune","desc": "Cuisiner un vrai repas en cabane, pas un sachet lyophilisé.","niv": ["1 repas","10 repas"],"ic": "i-boite"},{"id": "tribu","f": "vivre","nom": "Cabane pleine","r": "commune","desc": "Partager la cabane avec des amis, ou avec des randonneurs croisés là-haut.","niv": ["à 3","à 5 ou plus"],"ic": "i-bulle","alerte": "Une cabane n'est pas réservable : si elle est pleine, on se serre ou on laisse la place. Les noms de tes compagnons ne sont jamais publiés."},{"id": "lever","f": "sentir","nom": "Lever de soleil","r": "commune","desc": "Voir le jour se lever depuis une cabane.","niv": ["1 fois","10 fois","30 fois"],"ic": "w-soleil"},{"id": "nuages","f": "sentir","nom": "Mer de nuages","r": "rare","desc": "Se réveiller au-dessus des nuages.","niv": [],"ic": "w-nuage"},{"id": "etoiles","f": "sentir","nom": "Pluie d'étoiles","r": "rare","desc": "Une nuit en cabane pendant les Perséides, autour du 12 août.","niv": [],"ic": "i-lune"},{"id": "faune","f": "sentir","nom": "Rencontres sauvages","r": "rare","desc": "Observer des espèces emblématiques : marmotte, isard, gypaète, grand tétras, desman…","niv": ["3 espèces","6 espèces","10 espèces"],"ic": "i-oiseau","alerte": "Garde tes distances, ne nourris pas, pas de drone. En hiver, ne dérange pas les animaux : chaque fuite leur coûte des réserves vitales."},{"id": "estive","f": "sentir","nom": "Bon voisin de l'estive","r": "commune","desc": "Croiser un troupeau gardé par un patou en suivant les bons gestes.","niv": ["1 fois","5 fois"],"ic": "i-berger","alerte": "Contourne largement le troupeau, ne cours pas, ne caresse pas le chien, descends du vélo. Le patou fait son travail."},{"id": "orri","f": "sentir","nom": "Découvrir un orri","r": "rare","desc": "Visiter un orri, sans y dormir et sans déplacer une pierre.","niv": ["1 orri","5 orris"],"ic": "i-toit","alerte": "Les orris sont fragiles et souvent protégés : on regarde, on ne grimpe pas dessus."},{"id": "lecteur","f": "sentir","nom": "Curieux","r": "commune","desc": "Lire les textes du coin culture.","niv": ["10 textes","30 textes","tous"],"ic": "i-livre","seuils": [10,30,9999]},{"id": "trace","f": "ecrire","nom": "Faire la trace","r": "legendaire","desc": "Être le premier à tester une cabane « non testée » et donner sa première note.","niv": ["1 cabane","3 cabanes","10 cabanes"],"ic": "i-pouce","alerte": "Une cabane non testée a des infos incomplètes : vérifie l'accès, l'eau et l'ouverture avant de partir, et prévois un plan B pour dormir."},{"id": "sentinelle","f": "ecrire","nom": "Sentinelle","r": "commune","desc": "Signaler l'état d'une cabane (bois, eau, porte, propreté).","niv": ["10 signalements","25","50"],"ic": "i-signal","seuils": [10,25,50],"contrib": true},{"id": "eclaireur","f": "ecrire","nom": "Éclaireur","r": "rare","desc": "Proposer une cabane, acceptée dans le carnet.","niv": ["1 cabane","5 cabanes","15 cabanes"],"ic": "i-proposer","seuils": [1,5,15],"contrib": true},{"id": "photo","f": "ecrire","nom": "Photographe","r": "commune","desc": "Ajouter des photos de cabanes (les tiennes uniquement).","niv": ["1 photo","10 photos","30 photos"],"ic": "i-photo"},{"id": "conteur","f": "ecrire","nom": "Conteur","r": "rare","desc": "Proposer un texte pour le coin culture.","niv": ["1 texte","3 textes","10 textes"],"ic": "i-plume","seuils": [1,3,10],"contrib": true},{"id": "formation","f": "ecrire","nom": "Bien formé","r": "legendaire","desc": "Suivre une formation : premiers secours (PSC1), nivologie et avalanche, orientation…","niv": ["1 formation","2 formations","3 formations"],"ic": "i-check"},{"id": "sage","f": "souvenirs","nom": "Le sage","r": "souvenir","desc": "Avoir attendu à l'abri que le mauvais temps passe, ou su renoncer à temps.","niv": ["1 fois","3 fois","10 fois"],"ic": "i-main","alerte": "Renoncer, c'est réussir : la cabane sera encore là la semaine prochaine."},{"id": "noel","f": "souvenirs","nom": "Réveillon en cabane","r": "souvenir","desc": "La nuit du 24 ou du 25 décembre là-haut.","niv": [],"ic": "i-medaille","alerte": "Mêmes précautions qu'en hiver : bulletin d'avalanche, matériel, jamais seul si tu débutes."},{"id": "nouvelan","f": "souvenirs","nom": "Nuit du Nouvel An","r": "souvenir","desc": "La nuit du 31 décembre en cabane.","niv": [],"ic": "i-lune","alerte": "Mêmes précautions qu'en hiver."}];
+const RANGS = [{"nom": "Baladeur", "cond": "1 médaille", "desc": "Tu as passé ta première nuit là-haut, ou tu t'apprêtes à le faire."}, {"nom": "Randonneur", "cond": "6 niveaux de médailles", "desc": "Les cabanes deviennent une habitude."}, {"nom": "Montagnard", "cond": "14 niveaux, dont 1 « Coup de main »", "desc": "Tu connais plusieurs massifs et tu aides les suivants."}, {"nom": "Cabanier", "cond": "24 niveaux, dont « Plus propre qu'en arrivant » et 3 « Art de la cabane »", "desc": "La cabane, tu la laisses mieux que tu ne l'as trouvée."}, {"nom": "Pyrénéiste", "cond": "36 niveaux, au moins 3 dans chacune des 4 familles", "desc": "« À la fois ascensionner, écrire et sentir » (Henri Béraldi)."}];
+/* Ce que le carnet sait : nuits (date, cabane, altitude, massif), contributions. Sur le site public, pas de nuits : les médailles se déclarent. */
 function contexteMed(){
   const nuits = [];
   if (!modePartage) cabanes.forEach(c => c.visites.forEach(v => { if (v.nuit && v.date){ const d = new Date(v.date + "T12:00:00"); nuits.push({cid:c.id, alt:c.alt||0, massif:c.massif||"", mois:d.getMonth()+1, md:v.date.slice(5), t:d.getTime()}); } }));
   const nb = {sig:0, prop:0, culture:0, avis:0, corr:0}; historique.forEach(h => { if (nb[h.t] != null) nb[h.t]++; });
-  return {nuits, massifs: new Set(nuits.map(n => n.massif).filter(Boolean)).size, nb};
+  /* plus longue suite de nuits d'affilée, chaque soir dans une cabane différente */
+  const tri = [...nuits].sort((a,b) => a.t - b.t); let suite = tri.length ? 1 : 0, cur = 1;
+  for (let i = 1; i < tri.length; i++){ const j = Math.round((tri[i].t - tri[i-1].t) / 864e5); cur = (j === 1 && tri[i].cid !== tri[i-1].cid) ? cur + 1 : 1; suite = Math.max(suite, cur); }
+  const saison = m => [12,1,2].includes(m) ? "h" : m <= 5 ? "p" : m <= 8 ? "e" : "a";
+  const parCab = {}; nuits.forEach(n => (parCab[n.cid] = parCab[n.cid] || new Set()).add(saison(n.mois)));
+  return {nuits, nb, suite,
+    massifs: new Set(nuits.map(n => n.massif).filter(Boolean)).size,
+    cabanes: new Set(nuits.map(n => n.cid)).size,
+    saisons: new Set(nuits.map(n => saison(n.mois))).size,
+    saisonsMemeCabane: Object.values(parCab).some(x => x.size === 4)};
 }
+/* Niveau calculé depuis le carnet ou les contributions (0 si rien ne se calcule) */
+const COMPTES = {hiver:x => x.nuits.filter(n => [12,1,2,3].includes(n.mois)).length, altitude:x => x.nuits.filter(n => n.alt >= 2000).length,
+  collection:x => x.cabanes, massifs:x => x.massifs, itinerance:x => x.suite, sentinelle:x => x.nb.sig, eclaireur:x => x.nb.prop, conteur:x => x.nb.culture};
+function niveauAuto(m, x){
+  if (m.id === "saisons") return x.saisonsMemeCabane ? 3 : x.saisons >= 4 ? 2 : x.saisons >= 2 ? 1 : 0;
+  if (m.id === "noel") return x.nuits.some(n => n.md === "12-24" || n.md === "12-25") ? 1 : 0;
+  if (m.id === "nouvelan") return x.nuits.some(n => n.md === "12-31" || n.md === "01-01") ? 1 : 0;
+  const f = COMPTES[m.id]; if (!f || !m.seuils) return 0;
+  const v = f(x); return m.seuils.filter(s => v >= s).length;
+}
+const nbNiv = m => Math.max(1, m.niv.length);
+const ROMAIN = ["", "I", "II", "III"];
+/* Anciennes médailles (une seule case « vécue ») : on garde ce qui a été déclaré */
+(() => { const ren = {alt2000:"altitude", alt2500:"altitude", affilee:"itinerance"}, m = {};
+  for (const [k, v] of Object.entries(profil.medailles || {})){ const id = ren[k] || k; const niv = Math.max(v.niv || 1, m[id]?.niv || 0); m[id] = {...v, niv}; }
+  profil.medailles = m; })();
 function etatMedaille(m, x){
-  if (m.auto && m.auto(x)) return {ok:true, src:m.contrib ? "D'après tes contributions" : "D'après ton carnet"};
-  const dcl = profil.medailles[m.id]; if (dcl && !m.contrib) return {ok:true, src:`Vécue${dcl.date ? " en " + moisAnnee(dcl.date + "-15") : ""}`, declaree:true};
-  return {ok:false, src: m.prog ? m.prog(x) : "À vivre"};
+  const auto = niveauAuto(m, x), dcl = m.contrib ? 0 : Math.min(profil.medailles[m.id]?.niv || 0, nbNiv(m));
+  const niv = Math.max(auto, dcl), d = profil.medailles[m.id];
+  const src = niv ? (auto >= dcl ? (m.contrib ? "D'après tes contributions" : "D'après ton carnet") : `Déclarée${d?.date ? ", " + moisAnnee(d.date + "-15") : ""}`) : "À vivre";
+  return {ok: niv > 0, niv, auto, dcl, src};
+}
+/* Rang : la somme des niveaux (hors souvenirs), avec un peu de chaque famille pour monter haut */
+function rangDe(etats){
+  const pts = {ascensionner:0, vivre:0, sentir:0, ecrire:0}; let tot = 0;
+  etats.forEach(([m, e]) => { if (m.r !== "souvenir" && e.niv){ pts[m.f] += e.niv; tot += e.niv; } });
+  const a = id => etats.find(([m]) => m.id === id)?.[1].niv || 0;
+  const conds = [tot >= 1, tot >= 6, tot >= 14 && pts.ecrire >= 1, tot >= 24 && a("propre") >= 1 && pts.vivre >= 3, tot >= 36 && Object.values(pts).every(p => p >= 3)];
+  let r = -1; conds.forEach((c, i) => { if (c && r === i - 1) r = i; });
+  return {r, tot, pts};
 }
 let medSel = null;
 function rendreProfil(){
-  const x = contexteMed(), etats = MEDAILLES.map(m => [m, etatMedaille(m, x)]), nOk = etats.filter(([,e]) => e.ok).length;
+  const x = contexteMed(), etats = MEDAILLES.map(m => [m, etatMedaille(m, x)]), nOk = etats.filter(([,e]) => e.ok).length, rg = rangDe(etats);
   const favs = cabanes.filter(c => favoris.has(c.id));
   const init = (profil.pseudo || "?").trim().charAt(0).toUpperCase() || "?";
   if (!medSel) medSel = MEDAILLES[0].id;
@@ -2176,20 +2195,28 @@ function rendreProfil(){
       </dl>
     </section>
     <p class="note-compte"><svg aria-hidden="true"><use href="#i-info"/></svg><span>Ton profil est enregistré dans ce navigateur. Les comptes en ligne, pour retrouver ton profil sur tous tes appareils, suivre d'autres randonneurs et publier des sorties partagées, arriveront dans une prochaine version.</span></p>
-    <div class="ph"><div><h2 style="font-size:32px">Mes médailles</h2><p class="med-intro">Les médailles racontent des souvenirs, pas des exploits. La montagne comporte des risques : chacun reste seul juge de ses choix.</p></div></div>
+    <div class="ph"><div><h2 style="font-size:32px">Mes médailles</h2><p class="med-intro">Des souvenirs, pas des exploits. On monte de niveau en répétant, jamais en prenant plus de risques. La montagne comporte des risques : chacun reste seul juge de ses choix.</p></div></div>
+    <section class="rang carte-box">
+      <div><span class="kicker">Ton rang</span><b class="rang-nom">${rg.r >= 0 ? esc(RANGS[rg.r].nom) : "Pas encore de rang"}</b></div>
+      <div class="rang-barre"><div class="rang-noms">${RANGS.map((R, i) => `<span${i === rg.r ? ' class="on"' : ""}>${esc(R.nom)}</span>`).join("")}</div>
+        <div class="rang-jauge" role="progressbar" aria-label="Progression du rang" aria-valuemin="0" aria-valuemax="${RANGS.length}" aria-valuenow="${rg.r + 1}"><i style="width:${Math.round((rg.r + 1) / RANGS.length * 100)}%"></i></div>
+        <p class="hint">${rg.r < RANGS.length - 1 ? `Prochain rang, ${esc(RANGS[rg.r + 1].nom)} : ${esc(RANGS[rg.r + 1].cond)}. Tu as ${rg.tot} niveau${rg.tot > 1 ? "x" : ""}.` : "Tu as atteint le plus haut rang. « À la fois ascensionner, écrire et sentir. »"}</p></div>
+    </section>
     <div class="med-zone">
-      <div class="med-cats">${Object.entries(CAT_MED).map(([k,[l,ic]]) => `<section><h3>${esc(l)}</h3><div class="meds">${etats.filter(([m]) => m.cat === k).map(([m,e]) => `
-        <button type="button" class="med${e.ok ? " ok" : ""}${m.id === medSel ? " sel" : ""}" data-med="${m.id}" aria-pressed="${m.id === medSel}">
-          <span class="med-ic"><svg aria-hidden="true"><use href="#${ic}"/></svg></span><span class="med-t"><b>${esc(m.nom)}</b><small>${esc(e.src)}</small></span></button>`).join("")}</div></section>`).join("")}</div>
+      <div class="med-cats">${FAMILLES_MED.map(F => `<section><h3>${esc(F.nom)}</h3><p class="hint">${esc(F.sous)}</p><div class="meds">${etats.filter(([m]) => m.f === F.id).map(([m,e]) => `
+        <button type="button" class="med r-${m.r}${e.ok ? " ok" : ""}${m.id === medSel ? " sel" : ""}" data-med="${m.id}" aria-pressed="${m.id === medSel}">
+          <span class="med-ic"><svg aria-hidden="true"><use href="#${m.ic}"/></svg></span><span class="med-t"><b>${esc(m.nom)}</b><small>${e.ok && m.niv.length > 1 ? "Niveau " + ROMAIN[e.niv] : e.ok ? "Obtenue" : "À vivre"}</small></span></button>`).join("")}</div></section>`).join("")}</div>
       <aside class="med-det carte-box">
-        <span class="med-ic big${es.ok ? " ok" : ""}"><svg aria-hidden="true"><use href="#${CAT_MED[ms.cat][1]}"/></svg></span>
-        <span class="kicker">${esc(CAT_MED[ms.cat][0])}</span>
+        <span class="med-ic big r-${ms.r}${es.ok ? " ok" : ""}"><svg aria-hidden="true"><use href="#${ms.ic}"/></svg></span>
+        <span class="kicker">${esc({commune:"Commune", rare:"Rare", legendaire:"Légendaire", souvenir:"Souvenir : ne compte pas pour le rang"}[ms.r])}</span>
         <h3>${esc(ms.nom)}</h3><p>${esc(ms.desc)}</p>
+        ${ms.niv.length ? `<ol class="niveaux">${ms.niv.map((n, i) => `<li class="${es.niv > i ? "fait" : ""}"><b>${ROMAIN[i + 1]}</b><span>${esc(n)}</span>${es.niv > i ? "<em>Fait</em>" : ""}</li>`).join("")}</ol>` : ""}
         ${ms.alerte ? `<p class="alerte">${esc(ms.alerte)} <button class="linkbtn" type="button" data-page="guide">Lire le guide</button></p>` : ""}
         <p class="hint">${esc(es.src)}</p>
-        ${ms.contrib ? `<p class="hint">Elle se débloque toute seule avec tes contributions depuis la page Participer.</p>`
-          : es.declaree ? `<button class="btn ghost" type="button" id="medRetirer">Retirer cette médaille</button>`
-          : es.ok ? "" : `<div class="row"><div class="f"><label for="medDate">Quand ?</label><input id="medDate" type="month" placeholder="AAAA-MM"></div></div><button class="btn primary" type="button" id="medVecue">Je l'ai vécue</button><span class="hint">Déclarée sur l'honneur.</span>`}
+        ${ms.contrib ? `<p class="hint">Elle monte toute seule avec tes contributions depuis le bouton Participer.</p>`
+          : `<div class="row"><div class="f"><label for="medNiv">${ms.niv.length > 1 ? "Niveau atteint" : "Vécue ?"}</label><select id="medNiv"><option value="0">${ms.niv.length > 1 ? "Aucun" : "Pas encore"}</option>${Array.from({length: nbNiv(ms)}, (_, i) => `<option value="${i + 1}"${es.dcl === i + 1 ? " selected" : ""}>${ms.niv.length > 1 ? "Niveau " + ROMAIN[i + 1] + " · " + esc(ms.niv[i]) : "Oui"}</option>`).join("")}</select></div>
+             <div class="f"><label for="medDate">Quand ?</label><input id="medDate" type="month" value="${esc(profil.medailles[ms.id]?.date || "")}"></div></div>
+             <button class="btn primary" type="button" id="medVecue">Enregistrer</button><span class="hint">Déclarée sur l'honneur, sans classement entre randonneurs.</span>`}
       </aside>
     </div>
     <section class="prof-sec"><h2>Mes favoris</h2>${favs.length ? `<div class="fav-l">${favs.map(c => `<button type="button" class="fav" data-fav="${esc(c.id)}"><b>${esc(c.nom)}</b><small>${esc(c.type)}${c.alt != null ? " · " + fmtAlt(c.alt) : ""}${c.massif ? " · " + esc(c.massif) : ""}</small></button>`).join("")}</div>`
@@ -2200,9 +2227,10 @@ function rendreProfil(){
       <div class="envoi"><button class="btn ghost" type="button" id="pfExport">Télécharger mon profil</button><label class="btn ghost" for="pfImport" tabindex="0">Restaurer un profil</label><input type="file" id="pfImport" accept=".json,application/json" hidden></div></section>`;
   $("#pfPseudo").onchange = e => { profil.pseudo = e.target.value.trim(); sauverProfil(); rendreProfil(); };
   $("#pfTitre").onchange = e => { profil.titre = e.target.value; sauverProfil(); toast("Titre enregistré"); };
-  const v = $("#medVecue"), r = $("#medRetirer");
-  if (v) v.onclick = () => { profil.medailles[ms.id] = {date: $("#medDate").value || ""}; sauverProfil(); rendreProfil(); toast(`Médaille « ${ms.nom} » ajoutée`); };
-  if (r) r.onclick = () => { delete profil.medailles[ms.id]; sauverProfil(); rendreProfil(); };
+  const v = $("#medVecue");
+  if (v) v.onclick = () => { const n = +$("#medNiv").value;
+    if (n) profil.medailles[ms.id] = {niv: n, date: $("#medDate").value || ""}; else delete profil.medailles[ms.id];
+    sauverProfil(); rendreProfil(); toast(n ? `« ${ms.nom} » enregistrée` : `« ${ms.nom} » retirée`); };
   $("#pfExport").onclick = () => telecharger(`profil-${slug(profil.pseudo || "randonneur")}.json`, JSON.stringify({profil, historique, favoris:[...favoris]}, null, 1), "application/json");
   $("#pfImport").onchange = async e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return;
     try { const d = JSON.parse(await f.text()); if (!d.profil) throw 0; profil = {pseudo:"", titre:"", medailles:{}, ...d.profil}; historique = d.historique || []; favoris = new Set(d.favoris || []);
