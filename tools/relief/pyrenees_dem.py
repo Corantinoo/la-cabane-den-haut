@@ -95,16 +95,26 @@ class Repere:
         return p[:, 0] / (111.32 * math.cos(self.lat0)), p[:, 1] / 110.57
 
 
+class Grille:
+    """Grille lon/lat produite par la branche donnees-relief (grille.npz)."""
+    def __init__(self, f):
+        d = np.load(f); self.h = np.maximum(d["h"].astype(np.float32), 0); self.lon0 = float(d["lon0"]); self.lat1 = float(d["lat1"]); self.pas = float(d["pas"])
+    def __call__(self, lon, lat):
+        px = (np.asarray(lon) - self.lon0) / self.pas; py = (self.lat1 - np.asarray(lat)) / self.pas
+        H = self.h; i0 = np.clip(np.floor(px).astype(int), 0, H.shape[1]-2); j0 = np.clip(np.floor(py).astype(int), 0, H.shape[0]-2)
+        fx = np.clip(px - i0, 0, 1); fy = np.clip(py - j0, 0, 1)
+        return H[j0,i0]*(1-fx)*(1-fy) + H[j0,i0+1]*fx*(1-fy) + H[j0+1,i0]*(1-fx)*fy + H[j0+1,i0+1]*fx*fy
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--zoom", type=int, default=10)
+    ap.add_argument("--grille", default=str(ICI / "grille.npz"))
     ap.add_argument("--bandes", type=int, default=48)
     ap.add_argument("--colonnes", type=int, default=1400)
     ap.add_argument("--vmin", type=float, default=-55, help="arrière (côté espagnol), km")
     ap.add_argument("--vmax", type=float, default=45, help="avant (piémont français), km")
     ap.add_argument("--sortie", default=str(ICI / "pyrenees.json"))
     a = ap.parse_args()
-    mos, x0, y0 = telecharger(a.zoom)
+    alt = Grille(a.grille)
     R = Repere()
     us = np.linspace(0, R.L, a.colonnes)
     bords = np.linspace(a.vmin, a.vmax, a.bandes + 1)
@@ -114,12 +124,14 @@ def main():
         vs = np.arange(bords[k], bords[k+1], pas_v)
         U, V = np.meshgrid(us, vs)
         lon, lat = R.lonlat(U.ravel(), V.ravel())
-        h = altitude(mos, x0, y0, a.zoom, lon, lat).reshape(V.shape)
+        h = alt(lon, lat).reshape(V.shape)
         couches.append(np.round(h.max(0)).astype(int).tolist())
     sommets = []
     for nom, lat, lon, ref in SOMMETS:
+        # le point le plus haut à moins de 1,5 km : corrige les petites erreurs de coordonnées
+        dl = np.linspace(-.019, .019, 39); LO, LA = np.meshgrid(lon + dl * 1.37, lat + dl)
+        hh = alt(LO.ravel(), LA.ravel()); m = int(hh.argmax()); lon, lat, h = float(LO.ravel()[m]), float(LA.ravel()[m]), float(hh[m])
         u, v = R.uv(lon, lat)
-        h = float(altitude(mos, x0, y0, a.zoom, np.array([lon]), np.array([lat]))[0])
         sommets.append({"nom": nom, "u": round(float(u), 2), "v": round(float(v), 2), "alt": ref, "srtm": round(h)})
     cab = []
     pub = Path(str(ICI.parent.parent / "data/publie.json"))

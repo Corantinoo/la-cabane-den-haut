@@ -9,25 +9,26 @@ const reduit = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let W = 0, H = 0, dpr = 1, mode = "horizon", moment = momentDuJour(), t0 = performance.now(), sortie = 0;
 let souris = {x: .5, y: .5, tx: .5, ty: .5, vue: false}, survol = null;
 
-/* Couches de l'horizon : on regroupe les bandes (de l'arrière vers l'avant) en 7 plans */
-const PLANS = [[0,10],[10,16],[16,21],[21,26],[26,31],[31,38],[38,B]];
-const plans = PLANS.map(([a,b]) => { const h = new Float32Array(C); for (let k=a;k<b;k++){ const c=R.couches[k]; for (let i=0;i<C;i++) if (c[i]>h[i]) h[i]=c[i]; } return {a,b,h}; });
+/* Plans de l'horizon (façon Firewatch) : les 48 bandes, de l'arrière (Espagne) à l'avant (piémont), regroupées en 6 plans */
+const PLANS = [[0,13],[13,18],[18,23],[23,29],[29,36],[36,B]];
 const lisse = (h, r) => { const o = new Float32Array(h.length); for (let i=0;i<h.length;i++){ let s=0,n=0; for (let j=-r;j<=r;j++){ const k=i+j; if(k>=0&&k<h.length){s+=h[k];n++;} } o[i]=s/n; } return o; };
-plans.forEach((p,i) => p.h = lisse(p.h, i < 2 ? 1 : 2));
+const plans = PLANS.map(([a,b], i) => { const h = new Float32Array(C); for (let k=a;k<b;k++){ const c=R.couches[k]; for (let x=0;x<C;x++) if (c[x]>h[x]) h[x]=c[x]; }
+  return {a, b, h: lisse(h, 1), bandes: Array.from({length: b-a}, (_, n) => lisse(Float32Array.from(R.couches[a+n]), 2))}; });
 const bandeDe = v => Math.max(0, Math.min(B-1, Math.floor((v - R.bandes[0]) / (R.bandes[B] - R.bandes[0]) * B)));
 const cabanes = R.cabanes.map(c => ({...c, k: bandeDe(c.v), ph: Math.random()*6.28}));
 cabanes.forEach(c => c.plan = PLANS.findIndex(([a,b]) => c.k >= a && c.k < b));
 
-/* Lumières : aube, jour, couchant, nuit. ciel haut/bas, plans arrière→avant, brume, astre */
+/* Lumières. ciel : haut/bas ; plans : couleur du fond → couleur de l'avant ; encre : trait de crête ; astre : soleil ou lune (x, y en fraction d'écran) */
 const MOMENTS = {
-  aube:     {ciel:["#C9B7C9","#F2D3B3"], arr:"#B9A6B8", av:"#2E3B33", brume:"rgba(246,222,200,.55)", astre:"#F7E2C2", lum:.35, texte:"#23392D"},
-  jour:     {ciel:["#BFD3DA","#F4EDDF"], arr:"#A9BBBE", av:"#23392D", brume:"rgba(244,237,223,.6)", astre:"#FFF6DE", lum:.0, texte:"#23392D"},
-  couchant: {ciel:["#E7A55E","#F6D9A6"], arr:"#C98B67", av:"#2A2A27", brume:"rgba(246,206,150,.45)", astre:"#FCE3A8", lum:.6, texte:"#23392D"},
-  nuit:     {ciel:["#0E1A1C","#1F3330"], arr:"#2C4441", av:"#0B1412", brume:"rgba(120,150,145,.18)", astre:"#E9E4D2", lum:1, texte:"#F4EDDF"},
+  aube:     {ciel:["#B9B4CC","#F3D6BC"], arr:"#BCA3B4", av:"#263A31", encre:"#3B2F3A", voile:"#F6DCC6", astre:"#FFF1DC", ax:.84, ay:.50, lum:.35, texte:"#23392D"},
+  jour:     {ciel:["#B8CFD3","#F4EDDF"], arr:"#AFC0BE", av:"#23392D", encre:"#23392D", voile:"#F4EDDF", astre:"#FFF8E6", ax:.84, ay:.16, lum:0, texte:"#23392D"},
+  couchant: {ciel:["#E59A55","#F7DCA8"], arr:"#D2876A", av:"#2B2523", encre:"#3A1F17", voile:"#F8D49C", astre:"#FFE7B0", ax:.42, ay:.56, lum:.6, texte:"#23392D"},
+  nuit:     {ciel:["#0C1719","#1E3431"], arr:"#2F4946", av:"#0A1311", encre:"#BFD0C6", voile:"#21403B", astre:"#ECE6D2", ax:.82, ay:.15, lum:1, texte:"#F4EDDF"},
 };
 function momentDuJour(){ const h = new Date().getHours(); return h < 6 || h >= 21 ? "nuit" : h < 9 ? "aube" : h < 18 ? "jour" : "couchant"; }
-const mix = (a, b, t) => { const p = x => [1,3,5].map(i => parseInt(x.slice(i,i+2),16)); const A=p(a),Bc=p(b); return `rgb(${A.map((v,i)=>Math.round(v+(Bc[i]-v)*t)).join(",")})`; };
-const etoiles = Array.from({length: 160}, () => ({x: Math.random(), y: Math.random()*.55, r: Math.random()*1.2+.2, p: Math.random()*6.28}));
+const hex = x => [1,3,5].map(i => parseInt(x.slice(i,i+2),16));
+const mix = (a, b, t, al = 1) => { const A=hex(a), Bc=hex(b); return `rgba(${A.map((v,i)=>Math.round(v+(Bc[i]-v)*t)).join(",")},${al})`; };
+const etoiles = Array.from({length: 180}, () => ({x: Math.random(), y: Math.random()*.6, r: Math.random()*1.1+.25, p: Math.random()*6.28}));
 
 function taille(){
   dpr = Math.min(devicePixelRatio || 1, 2); W = cv.clientWidth; H = cv.clientHeight;
@@ -38,63 +39,74 @@ addEventListener("pointermove", e => { souris.tx = e.clientX / W; souris.ty = e.
 
 /* Géométrie : largeur de la chaîne (plus large que l'écran sur mobile : on la parcourt en travelling) */
 function geo(t){
-  const etroit = W < 720, lg = etroit ? W * 2.6 : W * 1.06;
-  const pan = etroit ? (Math.sin(t/16000) * .5 + .5) * (lg - W) : (lg - W) / 2 + (souris.x - .5) * 18;
-  const haut = Math.min(H * .36, lg * .085);         // 3 400 m ≈ ce nombre de pixels au premier plan
+  const etroit = W < 720, lg = etroit ? W * 3 : W * 1.04;
+  const pan = etroit ? (Math.sin(t/14000 - 1.2) * .5 + .5) * (lg - W) : (lg - W) / 2 + (souris.x - .5) * 14;
+  const haut = Math.min(H * (etroit ? .36 : .44), lg * .11);   // hauteur à l'écran de 3 400 m sur le plan du fond
   return {lg, pan, haut, etroit};
 }
-const baseY = t => H * (.60 + .33 * Math.pow(t, 1.25));   // t : 0 = arrière, 1 = avant
-const echelle = t => .62 + .5 * t;
+const baseY = t => H * (.70 + .30 * Math.pow(t, 1.1));   // t : 0 = plan du fond, 1 = premier plan
+const echelle = t => 1 - .45 * t;                          // le premier plan (piémont) est moins exagéré
 
 function easeOut(x){ return 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3); }
 
 function dessinerHorizon(t, G){
-  const M = MOMENTS[moment];
-  const ciel = g.createLinearGradient(0, 0, 0, H*.8); ciel.addColorStop(0, M.ciel[0]); ciel.addColorStop(1, M.ciel[1]);
+  const M = MOMENTS[moment], n = plans.length;
+  const ciel = g.createLinearGradient(0, 0, 0, H*.75); ciel.addColorStop(0, M.ciel[0]); ciel.addColorStop(1, M.ciel[1]);
   g.fillStyle = ciel; g.fillRect(0, 0, W, H);
-  if (moment === "nuit") for (const s of etoiles){ g.globalAlpha = .35 + .45*Math.sin(t/900 + s.p)**2; g.fillStyle = "#F4EDDF"; g.beginPath(); g.arc(s.x*W, s.y*H, s.r, 0, 7); g.fill(); }
+  if (moment === "nuit") for (const s of etoiles){ g.globalAlpha = .3 + .5*Math.sin(t/1100 + s.p)**2; g.fillStyle = "#F4EDDF"; g.beginPath(); g.arc(s.x*W, s.y*H, s.r, 0, 7); g.fill(); }
   g.globalAlpha = 1;
-  // astre : soleil ou lune, posé au-dessus de la chaîne
-  const ax = moment === "aube" ? .78 : moment === "couchant" ? .2 : moment === "nuit" ? .72 : .62, ay = moment === "jour" ? .16 : moment === "nuit" ? .14 : .42;
-  const halo = g.createRadialGradient(ax*W, ay*H, 0, ax*W, ay*H, H*.35); halo.addColorStop(0, M.astre); halo.addColorStop(1, "rgba(255,255,255,0)");
-  g.fillStyle = halo; g.globalAlpha = moment === "jour" ? .5 : .8; g.fillRect(0, 0, W, H); g.globalAlpha = 1;
-  g.fillStyle = M.astre; g.beginPath(); g.arc(ax*W, ay*H, Math.max(14, H*.028), 0, 7); g.fill();
-  if (moment === "nuit"){ g.fillStyle = M.ciel[0]; g.beginPath(); g.arc(ax*W + H*.012, ay*H - H*.006, Math.max(13, H*.026), 0, 7); g.fill(); }
+  const ax = M.ax*W - (souris.x-.5)*6, ay = M.ay*H, ar = Math.max(16, Math.min(W, H)*.035);
+  const halo = g.createRadialGradient(ax, ay, ar*.5, ax, ay, H*.5); halo.addColorStop(0, mix(M.astre, M.astre, 0, moment === "jour" ? .55 : .7)); halo.addColorStop(1, mix(M.astre, M.astre, 0, 0));
+  g.fillStyle = halo; g.fillRect(0, 0, W, H);
+  g.fillStyle = M.astre; g.beginPath(); g.arc(ax, ay, ar, 0, 7); g.fill();
+  if (moment === "nuit"){ g.fillStyle = M.ciel[0]; g.beginPath(); g.arc(ax + ar*.42, ay - ar*.22, ar*.92, 0, 7); g.fill(); }
 
-  const n = plans.length;
+  const chuteG = easeOut(sortie / 900);
   plans.forEach((p, i) => {
-    const tt = i / (n - 1), entree = reduit ? 1 : easeOut((t - 250 - i*170) / 1400), chute = easeOut((sortie - i*60) / 700);
-    const dy = (1 - entree) * H * .45 + chute * H * (.25 + tt*.5), dx = -G.pan - (souris.x - .5) * tt * 26;
-    const y0 = baseY(tt) + dy + (souris.y - .5) * tt * 8, s = G.haut * echelle(tt) / 3400;
-    const coul = mix(MOMENTS[moment].arr, MOMENTS[moment].av, Math.pow(tt, .9));
-    g.beginPath(); g.moveTo(dx, H + 2);
-    for (let c = 0; c < C; c += 1) g.lineTo(dx + c / (C-1) * G.lg, y0 - p.h[c] * s);
-    g.lineTo(dx + G.lg, H + 2); g.closePath(); g.fillStyle = coul; g.fill();
-    // neige légère sur les plans du fond (au-dessus de 2 600 m), sauf la nuit
-    if (i <= 2 && moment !== "nuit"){
-      g.save(); g.clip(); g.fillStyle = "rgba(255,255,255,.35)"; g.fillRect(0, 0, W, y0 - 2600 * s); g.restore();
-    }
-    // brume qui dérive entre les plans
-    if (i < n - 1){
-      const by = y0 - G.haut * .05, bg = g.createLinearGradient(0, by - H*.06, 0, by + H*.05);
-      bg.addColorStop(0, "rgba(0,0,0,0)"); bg.addColorStop(.6, MOMENTS[moment].brume); bg.addColorStop(1, "rgba(0,0,0,0)");
-      g.fillStyle = bg; g.globalAlpha = .55 + .25 * Math.sin(t/4000 + i); g.fillRect(0, by - H*.06, W, H*.11); g.globalAlpha = 1;
-    }
+    const tt = i / (n - 1), debut = 300 + i * 260;
+    const trace = reduit ? 1 : easeOut((t - debut) / 1300);            // la plume dessine la crête de gauche à droite
+    const remplit = reduit ? 1 : easeOut((t - debut - 700) / 900);     // puis la couleur s'installe
+    if (trace <= 0) return;
+    const chute = easeOut((sortie - (n - 1 - i) * 70) / 750);
+    const dx = -G.pan - (souris.x - .5) * tt * 30, y0 = baseY(tt) + (souris.y - .5) * tt * 10 + chute * H * (.3 + .5*tt);
+    const s = G.haut * echelle(tt) / 3400, X = c => dx + c / (C-1) * G.lg, Y = (h, c) => y0 - h[c] * s;
+    const coul = mix(M.arr, M.av, Math.pow(tt, .85)), encre = mix(M.encre, M.av, tt*.6, .55 + .35*tt);
+    const fin = Math.floor((C-1) * trace);
+    // remplissage plein
+    g.beginPath(); g.moveTo(X(0), H + 2);
+    for (let c = 0; c < C; c++) g.lineTo(X(c), Y(p.h, c));
+    g.lineTo(X(C-1), H + 2); g.closePath();
+    g.save(); g.globalAlpha = remplit; g.fillStyle = coul; g.fill();
+    // voile de profondeur en bas de chaque plan (perspective aérienne)
+    const vg = g.createLinearGradient(0, y0 - G.haut*.25*echelle(tt), 0, y0 + H*.02);
+    vg.addColorStop(0, mix(M.voile, M.voile, 0, 0)); vg.addColorStop(1, mix(M.voile, M.voile, 0, .22 * (1 - tt*.6)));
+    g.clip(); g.fillStyle = vg; g.fillRect(0, 0, W, H);
+    // hachures : les crêtes intérieures du plan, en traits fins
+    g.globalAlpha = remplit * (moment === "nuit" ? .22 : .16); g.strokeStyle = mix(M.av, M.av, 0); g.lineWidth = .8;
+    p.bandes.forEach((bh, nb) => { if (nb % 2) return; g.beginPath(); for (let c = 0; c < C; c += 2) { const x = X(c), y = Y(bh, c) + 3; c ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); });
+    // neige au-dessus de 2 700 m sur les deux plans du fond
+    if (i < 2 && moment !== "nuit"){ g.globalAlpha = remplit * .5; g.fillStyle = mix(M.voile, "#FFFFFF", .6, .55); g.fillRect(0, 0, W, y0 - 2750 * s); }
+    g.restore();
+    // trait de crête à la plume
+    g.beginPath();
+    for (let c = 0; c <= fin; c++) c ? g.lineTo(X(c), Y(p.h, c)) : g.moveTo(X(c), Y(p.h, c));
+    g.strokeStyle = encre; g.lineWidth = .9 + tt * 1.2; g.lineJoin = "round"; g.stroke();
+    if (trace < 1){ g.fillStyle = encre; g.beginPath(); g.arc(X(fin), Y(p.h, fin), 2, 0, 7); g.fill(); }  // pointe de la plume
     // cabanes de ce plan
     for (const c of cabanes) if (c.plan === i){
       const x = dx + c.u / L * G.lg, y = y0 - (c.alt || 0) * s;
       c.x = x; c.y = y;
-      const apparait = reduit ? 1 : easeOut((t - 2300 - c.u*3) / 600) * (1 - chute);
-      if (apparait <= 0 || x < -10 || x > W + 10) continue;
-      const nuit = MOMENTS[moment].lum, r = 2.2 + 1.2 * tt;
-      if (nuit > .2){ const hl = g.createRadialGradient(x, y, 0, x, y, r*6); hl.addColorStop(0, `rgba(240,180,80,${.55*nuit*apparait*(.75+.25*Math.sin(t/700+c.ph))})`); hl.addColorStop(1, "rgba(240,180,80,0)"); g.fillStyle = hl; g.fillRect(x-r*6, y-r*6, r*12, r*12); }
-      g.globalAlpha = apparait; g.fillStyle = c === survol ? "#fff" : nuit > .2 ? "#F7C873" : "#B5751F";
-      g.beginPath(); g.arc(x, y, c === survol ? r + 1.8 : r, 0, 7); g.fill();
-      if (nuit <= .2){ g.strokeStyle = "rgba(255,255,255,.85)"; g.lineWidth = 1; g.stroke(); }
+      const ap = reduit ? 1 : easeOut((t - 2600 - c.u * 4) / 700) * (1 - chuteG);
+      if (ap <= 0 || x < -10 || x > W + 10) { if (ap <= 0) c.x = null; continue; }
+      const nuit = M.lum, r = 2 + 1.3 * tt;
+      if (nuit > .2){ const hl = g.createRadialGradient(x, y, 0, x, y, r*7); hl.addColorStop(0, `rgba(247,196,100,${.6*nuit*ap*(.7+.3*Math.sin(t/800+c.ph))})`); hl.addColorStop(1, "rgba(247,196,100,0)"); g.fillStyle = hl; g.fillRect(x-r*7, y-r*7, r*14, r*14); }
+      g.globalAlpha = ap; g.fillStyle = c === survol ? "#FFFFFF" : nuit > .2 ? "#F9D08A" : "#B5751F";
+      g.beginPath(); g.arc(x, y, c === survol ? r + 2 : r, 0, 7); g.fill();
+      if (nuit <= .2){ g.strokeStyle = "rgba(255,250,240,.9)"; g.lineWidth = 1.1; g.stroke(); }
       g.globalAlpha = 1;
     }
   });
-  dessinerSommets(t, G, MOMENTS[moment].texte, 0);
+  dessinerSommets(t, G, M.texte, 0);
 }
 
 /* Lignes de crête : 48 profils à l'encre, l'avant cache l'arrière */
@@ -126,23 +138,35 @@ function dessinerCretes(t, G){
   dessinerSommets(t, G, encre, 1);
 }
 
-/* Sommets façon table d'orientation : nom en italique, trait fin jusqu'au sommet réel */
+/* Sommets façon table d'orientation : nom en italique et altitude, juste au-dessus du vrai sommet, sans chevauchement */
+const IMPORTANTS = new Set(["Aneto","Vignemale","Pic du Midi d'Ossau","Canigou","Mont Perdu","Pica d'Estats","Pic du Midi de Bigorre","Balaïtous","Pic d'Anie","La Rhune","Carlit","Mont Valier"]);
 function dessinerSommets(t, G, coul, cretes){
-  const ap = reduit ? 1 : easeOut((t - 2000) / 900) * (1 - easeOut(sortie / 300));
+  const ap = reduit ? 1 : easeOut((t - 2300) / 900) * (1 - easeOut(sortie / 300));
   if (ap <= 0) return;
-  g.font = `italic 400 ${G.etroit ? 12 : 13}px Fraunces, Georgia, serif`; g.textAlign = "center";
-  let dernier = -1e9;
-  for (const s of R.sommets.slice().sort((a,b) => a.u - b.u)){
-    const k = bandeDe(s.v), tt = cretes ? k/(B-1) : PLANS.findIndex(([a,b]) => k >= a && k < b) / (PLANS.length - 1);
-    const x = -G.pan - (souris.x - .5) * tt * (cretes ? 20 : 26) + s.u / L * G.lg;
-    const y = (cretes ? H*(.30+.62*tt) : baseY(tt) + (souris.y - .5)*tt*8) - (s.srtm || s.alt) * G.haut * (cretes ? (.55+.35*tt) : echelle(tt)) / 3400;
-    if (x < 30 || x > W - 30 || x - dernier < (G.etroit ? 70 : 62)) continue;
-    dernier = x;
-    const ly = Math.min(y - 18, H * .5 - 20) - (s.u % 3) * 7;
-    g.globalAlpha = ap * .8; g.strokeStyle = coul; g.lineWidth = .7; g.beginPath(); g.moveTo(x, ly + 4); g.lineTo(x, y - 3); g.stroke();
-    g.globalAlpha = ap; g.fillStyle = coul; g.fillText(s.nom, x, ly);
-    g.font = `700 10px "Nunito Sans", sans-serif`; g.globalAlpha = ap * .7; g.fillText(`${s.alt.toLocaleString("fr-FR")} m`, x, ly - 14);
-    g.font = `italic 400 ${G.etroit ? 12 : 13}px Fraunces, Georgia, serif`;
+  const pos = [];
+  for (const s of R.sommets){
+    if (!IMPORTANTS.has(s.nom) && (G.etroit || W < 1300)) continue;
+    const k = bandeDe(s.v), pi = PLANS.findIndex(([a,b]) => k >= a && k < b), tt = cretes ? k/(B-1) : pi / (PLANS.length - 1);
+    const x = -G.pan - (souris.x - .5) * tt * (cretes ? 20 : 30) + s.u / L * G.lg;
+    const y = cretes ? H*(.30+.62*tt) - (s.srtm||s.alt) * G.haut*(.55+.35*tt)/3400 : baseY(tt) + (souris.y - .5)*tt*10 - (s.srtm || s.alt) * G.haut * echelle(tt) / 3400;
+    if (x > 24 && x < W - 24) pos.push({s, x, y, imp: IMPORTANTS.has(s.nom)});
+  }
+  pos.sort((a, b) => (b.imp - a.imp) || (a.y - b.y));
+  const pris = [];
+  g.textAlign = "center";
+  for (const p of pos){
+    g.font = `italic 400 ${G.etroit ? 12 : 13.5}px Fraunces, Georgia, serif`;
+    const w = g.measureText(p.s.nom).width + 10;
+    if (p.x - w/2 < 6 || p.x + w/2 > W - 6) continue;
+    let ly = p.y - 22, essais = 0;
+    while (pris.some(q => Math.abs(q.x - p.x) < (q.w + w) / 2 && Math.abs(q.y - ly) < 30) && essais < 4){ ly -= 30; essais++; }
+    if (essais >= 4) continue;
+    pris.push({x: p.x, y: ly, w});
+    g.globalAlpha = ap * .7; g.strokeStyle = coul; g.lineWidth = .8; g.beginPath(); g.moveTo(p.x, ly + 5); g.lineTo(p.x, p.y - 4); g.stroke();
+    const halo = moment === "nuit" || cretes === 2 ? "rgba(10,20,18,.5)" : "rgba(250,244,232,.42)", alt = `${p.s.alt.toLocaleString("fr-FR")} m`;
+    g.lineJoin = "round"; g.strokeStyle = halo; g.lineWidth = 3;
+    g.globalAlpha = ap; g.strokeText(p.s.nom, p.x, ly); g.fillStyle = coul; g.fillText(p.s.nom, p.x, ly);
+    g.font = `800 9.5px "Nunito Sans", sans-serif`; g.globalAlpha = ap * .75; g.strokeText(alt, p.x, ly - 14); g.fillText(alt, p.x, ly - 14);
   }
   g.globalAlpha = 1;
 }
