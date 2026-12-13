@@ -1,12 +1,19 @@
-// Réglages Cloudflare Workers : le site est statique, Cloudflare sert simplement le dossier dist/
-// construit par « python3 build.py ».
+// Réglages Cloudflare Workers.
+// Le site (dossier dist/, construit par « python3 build.py ») est servi tel quel.
+// Seules les adresses /api/ passent par le petit serveur worker/index.js : les comptes (connexion avec Google).
 {
   "name": "lebontoit",
+  "main": "worker/index.js",
   "compatibility_date": "2026-11-01",
   "workers_dev": true,      // adresse publique lebontoit.<compte>.workers.dev
   "preview_urls": true,     // une adresse d'aperçu pour chaque modification proposée
   "previews": {},           // requis par « npx wrangler preview », la commande qui publie ces aperçus
   "assets": {
-    "directory": "./dist"
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
   }
+  // Base des comptes : à ajouter quand elle existe (son identifiant se lit dans le tableau de bord, D1) :
+  // ,"d1_databases": [{ "binding": "DB", "database_name": "cabanes-comptes", "database_id": "…" }]
+  // Identifiants Google : à saisir comme « secrets » dans le tableau de bord (GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET).
 }

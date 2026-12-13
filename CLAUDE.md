@@ -31,6 +31,7 @@ Le site est **une seule page HTML autonome**, assemblée par `build.py` dans cet
 | `data/site.json` | auteur, adresse de contact, formulaire, réseaux sociaux (modifiable) |
 | `data/photos/` | photos publiées, servies à côté de la page |
 | `public/` | fichiers copiés tels quels dans dist/ (`_headers` Cloudflare, `robots.txt`) |
+| `worker/index.js` | le petit serveur Cloudflare : sert dist/ et, sous `/api/`, les comptes (connexion avec Google, carnet synchronisé). Testé par `tests/serveur.test.mjs` |
 
 Deux modes dans le même code : **carnet** (outil perso de Corantin, données en localStorage + IndexedDB)
 et **public** (`modePartage`, `body.partage`, données lues dans `<script id="donneesPartagees">`). `P(perso, pub)` choisit le libellé.

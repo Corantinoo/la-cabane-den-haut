@@ -51,12 +51,24 @@ def verifier_confidentialite(d):
     ok(not any("envie" in c for c in d["cabanes"]), "aucune « envie » publiée")
 
 
+def verifier_serveur():
+    """Le serveur des comptes (worker/index.js), testé par node sans réseau."""
+    import shutil, subprocess
+    if not shutil.which("node"):
+        print("Serveur des comptes : node absent, vérification sautée")
+        return
+    r = subprocess.run(["node", "--no-warnings", str(RACINE / "tests/serveur.test.mjs")], capture_output=True, text=True)
+    print(r.stdout.rstrip())
+    ok(r.returncode == 0, "serveur des comptes" + ("" if r.returncode == 0 else " : " + (r.stderr.strip().splitlines() or ["échec"])[-1]))
+
+
 async def main():
     if not (DIST / "index.html").exists():
         sys.exit("Lance d'abord : python3 build.py")
     CAPT.mkdir(parents=True, exist_ok=True)
     d = donnees_publiees()
     verifier_confidentialite(d)
+    verifier_serveur()
     base = serveur()
     async with async_playwright() as p:
         b = await p.chromium.launch()
@@ -137,6 +149,33 @@ async def main():
             ok(nv == "Niveau II" and rg == "Baladeur", f"déclarer une médaille met à jour son niveau et le rang ({nv}, {rg})")
             await pg.screenshot(path=str(CAPT / f"{nom}-medailles.png"), full_page=False)
             ok(not errs, "aucune erreur JavaScript" + (f" : {errs[:3]}" if errs else ""))
+            await ctx.close()
+        print("Compte en ligne (réponses du serveur simulées)")
+        for etat, attendu in [({"ouvert": False}, None), ({"ouvert": True, "compte": None}, "Se connecter avec Google"),
+                              ({"ouvert": True, "compte": {"pseudo": "Coco", "role": "randonneur", "emailMasque": "co•••@example.com"}}, "Connecté")]:
+            ctx = await b.new_context()
+            await bloquer_exterieur(ctx, base)
+            def fabrique(etat):
+                async def api(route):
+                    u = route.request.url
+                    corps = etat if u.endswith("/api/moi") else {"carnet": {"pseudo": "Coco", "medailles": {"hiver": {"niv": 3}}, "favoris": []}}
+                    await route.fulfill(status=200 if etat.get("ouvert") else 503, content_type="application/json", body=json.dumps(corps))
+                return api
+            await ctx.route(base + "api/**", fabrique(etat))
+            pg, errs = await ctx.new_page(), []
+            pg.on("pageerror", lambda e: errs.append(str(e)))
+            await pg.goto(base + "index.html#profil")
+            await pg.wait_for_timeout(1200)
+            if await pg.is_visible("#modalBienvenue"):
+                await pg.click("[data-bv=ok]")
+            txt = await pg.evaluate("document.querySelector('#profilCorps').innerText")
+            if attendu is None:
+                ok("Se connecter" not in txt and not errs, "comptes fermés : rien ne change dans Mon carnet")
+            else:
+                ok(attendu in txt and not errs, f"comptes ouverts : « {attendu} » affiché" + (f" ({errs[:1]})" if errs else ""))
+            if attendu == "Connecté":
+                nv = await pg.evaluate("document.querySelector('[data-med=hiver] small').innerText")
+                ok(nv == "Niveau III", f"à la connexion, les médailles du compte rejoignent celles du navigateur ({nv})")
             await ctx.close()
         print("Carnet personnel vierge")
         ctx = await b.new_context()

@@ -16,6 +16,9 @@ jobs:
       - run: |
           pip install playwright
           python -m playwright install --with-deps chromium
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
       - run: python build.py
       - run: python tests/verifier.py
       - uses: actions/upload-artifact@v4

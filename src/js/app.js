@@ -257,7 +257,7 @@ function chargerLocal(){
 }
 let cabanes = modePartage ? PARTAGE.cabanes.map(migrer) : (chargerLocal() || JSON.parse(JSON.stringify(EXEMPLES)).map(migrer));
 let favoris = new Set(); try { favoris = new Set(JSON.parse(lsGet(KEY_FAVS)) || []); } catch(e){}
-const sauverFavoris = () => lsSet(KEY_FAVS, JSON.stringify([...favoris]));
+const sauverFavoris = () => { lsSet(KEY_FAVS, JSON.stringify([...favoris])); if (typeof envoyerCarnet === "function") envoyerCarnet(); };
 const photosDB = new Map();
 const urlCache = new Map();
 function urlPhoto(p){ if (!urlCache.has(p.id)) urlCache.set(p.id, URL.createObjectURL(p.blob)); return urlCache.get(p.id); }
@@ -2120,7 +2120,7 @@ profil = {pseudo:"", titre:"", medailles:{}, ...profil};
 if (!profil.pseudo) profil.pseudo = lsGet(KEY_PSEUDO) || (modePartage ? "" : AUTEUR) || "";
 let historique = []; try { historique = JSON.parse(lsGet(KEY_HIST)) || []; } catch(e){}
 function majAvatar(){ const a = $("#railAvatar"); if (a) a.textContent = (profil.pseudo || "?").trim().charAt(0).toUpperCase() || "?"; }
-function sauverProfil(){ lsSet(KEY_PROFIL, JSON.stringify(profil)); if (profil.pseudo) lsSet(KEY_PSEUDO, profil.pseudo); majAvatar(); }
+function sauverProfil(){ lsSet(KEY_PROFIL, JSON.stringify(profil)); if (profil.pseudo) lsSet(KEY_PSEUDO, profil.pseudo); majAvatar(); envoyerCarnet(); }
 function ajouterHist(x){ historique.unshift(x); historique = historique.slice(0, 300); lsSet(KEY_HIST, JSON.stringify(historique)); }
 /* Catalogue des médailles v2 (généré depuis le catalogue validé le 13/12/2026, voir docs du projet) */
 const FAMILLES_MED = [{"id": "ascensionner", "nom": "Monter et dormir là-haut", "sous": "Les nuits, les lieux, les saisons."}, {"id": "vivre", "nom": "L'art de la cabane", "sous": "Ce qu'on fait une fois arrivé, et ce qu'on laisse derrière soi."}, {"id": "sentir", "nom": "Regarder, apprendre", "sous": "La montagne vue, comprise, racontée."}, {"id": "ecrire", "nom": "Coup de main au carnet", "sous": "Ce que tu apportes aux autres randonneurs."}, {"id": "souvenirs", "nom": "Souvenirs", "sous": "Des moments qu'on ne cherche pas. Ils ne comptent pas pour le rang."}];
@@ -2173,6 +2173,64 @@ function rangDe(etats){
   let r = -1; conds.forEach((c, i) => { if (c && r === i - 1) r = i; });
   return {r, tot, pts};
 }
+/* ================= Compte en ligne (connexion avec Google) =================
+   Le serveur (worker/index.js) répond sous /api/. S'il ne répond pas, ou que les comptes ne sont pas ouverts,
+   tout reste comme avant : le carnet vit dans ce navigateur. */
+let compte = {ouvert:false, moi:null, pret:false};
+async function api(chemin, opts = {}){
+  const r = await fetch(chemin, {credentials:"same-origin", ...opts, headers:{"Content-Type":"application/json", ...(opts.headers || {})}});
+  const d = await r.json().catch(() => ({}));
+  return {ok: r.ok, status: r.status, d};
+}
+async function chargerCompte(){
+  if (!modePartage || location.protocol === "file:") { compte.pret = true; return; }
+  try {
+    const r = await api("/api/moi");
+    compte = {ouvert: !!r.d.ouvert, moi: r.d.compte || null, pret: true};
+    if (compte.moi) await fusionnerCarnet();
+  } catch(e){ compte = {ouvert:false, moi:null, pret:true}; }
+  if (!$("#pageProfil").hidden) rendreProfil();
+}
+/* Au moment de la connexion : on réunit le carnet de ce navigateur et celui du compte, sans rien perdre */
+async function fusionnerCarnet(){
+  const r = await api("/api/carnet"); if (!r.ok) return;
+  const c = r.d.carnet || {};
+  if (!profil.pseudo && c.pseudo) profil.pseudo = c.pseudo;
+  if (!profil.titre && c.titre) profil.titre = c.titre;
+  for (const [k, v] of Object.entries(c.medailles || {})){ const l = profil.medailles[k]; if (!l || (v.niv || 0) > (l.niv || 0)) profil.medailles[k] = {...v}; }
+  (c.favoris || []).forEach(id => favoris.add(id));
+  lsSet(KEY_PROFIL, JSON.stringify(profil)); lsSet(KEY_FAVS, JSON.stringify([...favoris])); majAvatar();
+  envoyerCarnet(true);
+}
+let carnetTimer = null;
+function envoyerCarnet(tout_de_suite){
+  try { if (!compte.moi) return; } catch(e){ return; }   /* appelée avant que les comptes soient chargés */
+  clearTimeout(carnetTimer);
+  carnetTimer = setTimeout(async () => {
+    const corps = JSON.stringify({pseudo:profil.pseudo, titre:profil.titre, medailles:profil.medailles, favoris:[...favoris]});
+    const r = await api("/api/carnet", {method:"PUT", body:corps}).catch(() => ({ok:false}));
+    if (!r.ok) toast("Ton carnet n'a pas pu être enregistré en ligne. Il reste dans ce navigateur.");
+  }, tout_de_suite ? 0 : 1200);
+}
+function blocCompte(){
+  const local = `<p class="note-compte"><svg aria-hidden="true"><use href="#i-info"/></svg><span>Ton profil est enregistré dans ce navigateur.${compte.ouvert ? "" : " Les comptes en ligne arriveront bientôt."}</span></p>`;
+  if (!compte.ouvert) return local;
+  if (!compte.moi) return `<section class="compte carte-box"><div><b>Retrouve ton carnet sur tous tes appareils</b>
+      <p class="hint">Connecte-toi avec Google : ton pseudo, tes médailles et tes favoris te suivent. On ne garde que ton adresse e-mail (jamais affichée) et ce carnet.</p></div>
+      <a class="btn primary" href="/api/connexion/google?retour=${encodeURIComponent("/#profil")}">Se connecter avec Google</a></section>`;
+  return `<section class="compte carte-box"><div><b>Connecté · ${esc(compte.moi.emailMasque)}</b>
+      <p class="hint">Ton carnet est enregistré en ligne et dans ce navigateur.</p></div>
+      <div class="envoi"><button class="btn ghost" type="button" id="cpDeco">Se déconnecter</button><button class="btn ghost danger" type="button" id="cpSuppr">Supprimer mon compte</button></div></section>`;
+}
+function brancherCompte(){
+  const d = $("#cpDeco"), s = $("#cpSuppr");
+  if (d) d.onclick = async () => { await api("/api/deconnexion", {method:"POST", body:"{}"}).catch(() => {}); compte.moi = null; rendreProfil(); toast("Déconnecté. Ton carnet reste dans ce navigateur."); };
+  if (s) s.onclick = async () => {
+    if (!s.dataset.sur){ s.dataset.sur = "1"; s.textContent = "Confirmer : effacer mon carnet en ligne"; return; }   /* deux clics, pas de fenêtre */
+    const r = await api("/api/compte", {method:"DELETE"}).catch(() => ({ok:false}));
+    if (r.ok){ compte.moi = null; rendreProfil(); toast("Compte supprimé."); } else toast("La suppression a échoué. Réessaie.");
+  };
+}
 let medSel = null;
 function rendreProfil(){
   const x = contexteMed(), etats = MEDAILLES.map(m => [m, etatMedaille(m, x)]), nOk = etats.filter(([,e]) => e.ok).length, rg = rangDe(etats);
@@ -2195,7 +2253,7 @@ function rendreProfil(){
         ${!modePartage ? `<div><dt>Nuits en cabane</dt><dd>${x.nuits.length}</dd></div>` : ""}
       </dl>
     </section>
-    <p class="note-compte"><svg aria-hidden="true"><use href="#i-info"/></svg><span>Ton profil est enregistré dans ce navigateur. Les comptes en ligne, pour retrouver ton profil sur tous tes appareils, suivre d'autres randonneurs et publier des sorties partagées, arriveront dans une prochaine version.</span></p>
+    ${blocCompte()}
     <div class="ph"><div><h2 style="font-size:32px">Mes médailles</h2><p class="med-intro">Des souvenirs, pas des exploits. On monte de niveau en répétant, jamais en prenant plus de risques. La montagne comporte des risques : chacun reste seul juge de ses choix.</p></div></div>
     <section class="rang carte-box">
       <div><span class="kicker">Ton rang</span><b class="rang-nom">${rg.r >= 0 ? esc(RANGS[rg.r].nom) : "Pas encore de rang"}</b></div>
@@ -2226,6 +2284,7 @@ function rendreProfil(){
       : `<p class="hint">Rien d'envoyé pour l'instant. <button class="linkbtn" type="button" data-page="participer">Participer au carnet</button></p>`}</section>
     <section class="prof-sec"><h2>Sauvegarder mon profil</h2><p class="hint">Pour le retrouver sur un autre appareil ou après avoir vidé ton navigateur.</p>
       <div class="envoi"><button class="btn ghost" type="button" id="pfExport">Télécharger mon profil</button><label class="btn ghost" for="pfImport" tabindex="0">Restaurer un profil</label><input type="file" id="pfImport" accept=".json,application/json" hidden></div></section>`;
+  brancherCompte();
   $("#pfPseudo").onchange = e => { profil.pseudo = e.target.value.trim(); sauverProfil(); rendreProfil(); };
   $("#pfTitre").onchange = e => { profil.titre = e.target.value; sauverProfil(); toast("Titre enregistré"); };
   const v = $("#medVecue");
@@ -2424,4 +2483,5 @@ async function demarrer(){
   bienvenue();
 }
 demarrer();
+chargerCompte();
 })();
