@@ -395,6 +395,18 @@ input[type=number]{font-variant-numeric:tabular-nums}
 .note-blk .stars.pot,.stars.pot{color:var(--or);letter-spacing:1px}
 .note-blk .stars.pot i,.stars.pot i{font-style:normal;color:var(--or);opacity:.75}
 .pot-mini{font-size:12.5px;font-weight:700;color:var(--or);border:1px dashed var(--or);border-radius:99px;padding:0 7px;white-space:nowrap}
+/* Données vérifiées : alerte, résumé, dernier état */
+.alerte-blk{display:flex;gap:10px;margin:12px 0 4px;padding:10px 12px;border-radius:12px;background:var(--warn-bg);color:var(--warn-ink);border:1px solid var(--rouge)}
+.alerte-blk svg{width:20px;height:20px;flex:none;color:var(--rouge);margin-top:2px}
+.alerte-blk p{margin:2px 0 0;font-size:13.5px;line-height:1.45}
+.enbref{margin:12px 0 4px}
+.enbref h4{margin:0 0 4px}
+.enbref p{margin:0;font-size:14.5px;line-height:1.55}
+.enbref .src{margin-top:6px;font-size:12.5px;color:var(--muted)}
+.releve{margin:0 0 6px;font-size:13.5px;color:var(--ink)}
+.tag.alerte{background:var(--warn-bg);color:var(--rouge);border:1px solid var(--rouge);font-weight:800}
+.pin.alerte svg{opacity:.55}
+.pin.alerte::after{content:"!";position:absolute;left:20px;top:-4px;width:15px;height:15px;border-radius:50%;background:var(--rouge);color:#fff;font:800 11px/15px var(--body);text-align:center}
 /* Pastilles de regroupement */
 .groupe{display:flex;align-items:center;justify-content:center;border-radius:50%;background:var(--forest);color:#fff;
   border:3px solid var(--bg);box-shadow:0 2px 8px rgba(0,0,0,.3);font:700 14px/1 var(--body);cursor:pointer}

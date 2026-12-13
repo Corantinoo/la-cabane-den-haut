@@ -170,6 +170,8 @@ const couleur = c => c.statut === "afaire" ? "var(--afaire)" : (modeCouleur === 
 const badgeRess = c => ressenti(c) ? `<span class="ress" title="${P("Mon ressenti","Note")}">★ ${fr1(ressenti(c))}</span>` : "";
 const badgeCrit = c => score(c) ? `<span class="score" style="--c:${couleurScore(score(c))}" title="Note par critères">${fr1(score(c))}</span>` : "";
 const badgeScore = c => (badgeRess(c) + badgeCrit(c)) || `<span class="score vide">–</span>`;
+/* Données vérifiées (data/verification.json) : un mois « 2025-08 » devient « août 2025 » */
+const moisVerif = d => /^\d{4}-\d{2}$/.test(d||"") ? moisAnnee(d + "-15") : "";
 function etoilesPot(n){ n = Math.round(n||0); return `<span class="stars pot" aria-label="environ ${n} sur 5">${"★".repeat(n)}<i>${"☆".repeat(5-n)}</i></span>`; }
 function etoiles(n){ n = Math.round(n||0); return `<span class="stars" aria-label="${n} sur 5">${"★".repeat(n)}<i>${"★".repeat(5-n)}</i></span>`; }
 function acces(c){ return [c.dist!=null?fmtKm(c.dist):"", c.dplus!=null?c.dplus+" m D+":"", c.duree||""].filter(Boolean).join(" · "); }
@@ -330,7 +332,7 @@ const pinSvg = `<svg viewBox="0 0 32 40"><path class="p" d="M16 38.5S3.5 24.5 3.
 const ZOOM_NOTES = 14;
 function icone(c, sel, z){
   const creux = c.statut === "afaire", n = !creux && (z ?? map.getZoom()) >= ZOOM_NOTES ? noteAff(c) : 0;
-  return L.divIcon({className:"pin"+(creux?" creux":"")+(c.coeur?" coeur":"")+(sel?" sel":""), iconSize:[30,38], iconAnchor:[15,37],
+  return L.divIcon({className:"pin"+(creux?" creux":"")+(c.coeur?" coeur":"")+(c.verif_alerte?" alerte":"")+(sel?" sel":""), iconSize:[30,38], iconAnchor:[15,37],
     html:pinSvg.replace("<svg", `<svg style="--c:${couleur(c)}"`) + (n ? `<span class="pin-note">${fr1(n)}</span>` : "")});
 }
 const iconeTmp = L.divIcon({className:"pin tmp", html:pinSvg, iconSize:[30,38], iconAnchor:[15,37]});
@@ -492,7 +494,7 @@ function rendre(){
       <h3>${c.coeur?'<span class="coeur" aria-label="Coup de cœur">♥</span> ':""}${esc(c.nom)}</h3>
       <span class="right"><span class="alt">${fmtAlt(c.alt)}</span>${c.statut==="faite"?badgeScore(c):(modePartage && c.potentiel ? `<span class="pot-mini" title="Potentiel estimé, avant visite">≈ ${fr1(c.potentiel)}</span>` : "")}</span>
       <div class="meta">${esc(c.type)}${c.massif?" · "+esc(c.massif):""}${acces(c)?" · "+esc(acces(c)):""}</div>
-      <div class="feats">${tagStatut(c)}${c.statut==="afaire"&&c.envie?etoiles(c.envie):""}${feats(c)}${c.exemple?'<span class="tag ex">exemple</span>':""}</div>
+      <div class="feats">${c.verif_alerte ? '<span class="tag alerte" title="Signalée fermée ou dégradée : vérifie avant de partir">À vérifier</span>' : ""}${tagStatut(c)}${c.statut==="afaire"&&c.envie?etoiles(c.envie):""}${feats(c)}${c.exemple?'<span class="tag ex">exemple</span>':""}</div>
     </div>`).join("");
   if (vueCourante === "detail") rendreDetail();
   if (!$("#pageClassement").hidden) rendreClassement();
@@ -720,7 +722,11 @@ function rendreDetail(){
       <div class="det-tags">${tagStatut(c)}${c.exemple?'<span class="tag ex">exemple</span>':""}${c.partageePar?`<span class="tag">partagée par ${esc(c.partageePar)}</span>`:""}</div>
     </div>
     ${stats.length ? `<div class="det-stats" style="grid-template-columns:repeat(${stats.length},minmax(0,1fr))">${stats.map(([l,v]) => `<div class="stat"><div class="l">${l}</div><div class="v">${esc(v)}</div></div>`).join("")}</div>` : ""}
+    ${c.verif_alerte ? `<div class="alerte-blk" role="note"><svg aria-hidden="true"><use href="#i-info"/></svg><div><b>À vérifier avant de partir</b>
+      <p>${esc(c.verif_alerte.texte.charAt(0).toUpperCase() + c.verif_alerte.texte.slice(1))}${moisVerif(c.verif_alerte.date) ? ` (signalé en ${moisVerif(c.verif_alerte.date)})` : ""}.</p></div></div>` : ""}
     ${blocNote}
+    ${modePartage && c.verif_desc ? `<div class="enbref"><h4>En bref</h4><p>${esc(c.verif_desc)}</p>
+      <p class="src">Résumé d'après ${esc(c.verif_source || "les fiches publiques")} et les avis des randonneurs${c.verif_releve && moisVerif(c.verif_releve.date) ? `, jusqu'à ${moisVerif(c.verif_releve.date)}` : ""}. Le lien vers la fiche d'origine est plus bas.</p></div>` : ""}
     ${accesLigne ? `<p class="acces-line">${accesLigne}${c.trace ? " · tracé sur la carte" : ""}</p>` : ""}
     <div class="det-actions">
       <button class="btn primary no-partage" type="button" id="dRetour"><svg><use href="#i-check"/></svg>${c.statut==="afaire"?"J'y suis allé":"Donner mon avis"}</button>
@@ -739,6 +745,7 @@ function rendreDetail(){
       ${eq.length || wa.length ? `<div class="pills">${eq.join("")}${wa.join("")}</div>` : ""}
     </div>
     <div class="etat-row">
+      ${c.verif_releve && !c.verif_alerte && moisVerif(c.verif_releve.date) && (!dEtat || dEtat.slice(0,7) < c.verif_releve.date) ? `<p class="releve">Dernier état signalé en ${moisVerif(c.verif_releve.date)} : ${esc(c.verif_releve.texte)}.</p>` : ""}
       <span class="etat-pill ${classeEtat(c.etat)}">${c.etat === "Inconnu" ? "État inconnu" : "État : " + esc(c.etat.toLowerCase())}${c.etat !== "Inconnu" ? (dEtat ? ` · constaté en ${moisAnnee(dEtat)}` : " · non daté") : ""}</span>
       <button class="linkbtn partage-only" type="button" id="dSignal"><svg width="14" height="14" aria-hidden="true" style="vertical-align:-2px"><use href="#i-flag"/></svg> Signaler l'état</button>
       <button class="linkbtn partage-only" type="button" id="dAvis">Donner mon avis ou corriger la fiche</button>

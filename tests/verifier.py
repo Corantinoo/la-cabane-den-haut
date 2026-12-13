@@ -102,6 +102,13 @@ async def main():
                 await pg.evaluate(f"location.hash = '#c={d['cabanes'][0]['id']}'")
                 await pg.wait_for_timeout(600)
                 ok(await pg.is_visible("#detail h3"), "une fiche de cabane s'ouvre par son lien")
+                v = RACINE / "data/verification.json"
+                alertes = [k for k, e in json.loads(v.read_text(encoding="utf-8"))["cabanes"].items() if e.get("alerte")] if v.exists() else []
+                if alertes:
+                    await pg.evaluate(f"location.hash = '#c={alertes[0]}'")
+                    await pg.wait_for_timeout(500)
+                    ok(await pg.is_visible("#detail .alerte-blk"), "une cabane signalée fermée ou dégradée affiche son alerte")
+                    ok(await pg.is_visible("#detail .enbref"), "la fiche affiche le résumé « En bref »")
                 for st, cls, txt in [("faite", ".note-blk:not(.pot)", "avis"), ("afaire", ".note-blk.pot", "première note")]:
                     cid = next((c["id"] for c in d["cabanes"] if c.get("statut") == st), None)
                     if cid:

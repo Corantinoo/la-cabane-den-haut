@@ -38,6 +38,19 @@ def donnees() -> str:
         d["site"] = {**(d.get("site") or {}), **s}
         if s.get("auteur"):
             d["par"] = s["auteur"]
+    verif = RACINE / "data/verification.json"
+    if verif.exists():   # données vérifiées (description, accès, dernier état connu, alertes) : le carnet garde le dernier mot
+        v = json.loads(verif.read_text(encoding="utf-8")).get("cabanes", {})
+        for c in d.get("cabanes", []):
+            e = v.get(c.get("id"))
+            if not e:
+                continue
+            for k in ("depart", "duree", "dplus"):
+                if e.get(k) and not c.get(k):
+                    c[k] = e[k]
+            for k in ("desc", "releve", "alerte", "source"):
+                if e.get(k):
+                    c["verif_" + k] = e[k]
     return json.dumps(d, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
 
 
