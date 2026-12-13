@@ -51,6 +51,12 @@ def verifier_confidentialite(d):
     ok(not any("envie" in c for c in d["cabanes"]), "aucune « envie » publiée")
 
 
+def verifier_pages_fixes():
+    print("Pages fixes")
+    f = DIST / "confidentialite.html"
+    ok(f.exists() and "Supprimer mon compte" in f.read_text(encoding="utf-8"), "la page de confidentialité est publiée")
+
+
 def verifier_serveur():
     """Le serveur des comptes (worker/index.js), testé par node sans réseau."""
     import shutil, subprocess
@@ -69,6 +75,7 @@ async def main():
     d = donnees_publiees()
     verifier_confidentialite(d)
     verifier_serveur()
+    verifier_pages_fixes()
     base = serveur()
     async with async_playwright() as p:
         b = await p.chromium.launch()

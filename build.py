@@ -59,7 +59,7 @@ def main():
     photos = RACINE / "data/photos"
     if photos.exists():
         shutil.copytree(photos, dist / "photos")
-    for f in ("_headers", "robots.txt"):
+    for f in ("_headers", "robots.txt", "confidentialite.html"):
         if (RACINE / "public" / f).exists():
             shutil.copy(RACINE / "public" / f, dist / f)
     taille = (dist / "index.html").stat().st_size
