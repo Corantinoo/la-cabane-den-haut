@@ -382,6 +382,19 @@ input[type=number]{font-variant-numeric:tabular-nums}
 .pin.sel .p{stroke:var(--or);stroke-width:2.4}
 .lg-pin{display:inline-flex}
 .lg-pin svg{width:13px;height:16px;filter:none}
+/* Bloc note de la fiche (site public) */
+.note-blk{margin:14px 0 4px;border:1px solid var(--line-2, rgba(0,0,0,.12));border-radius:14px;padding:12px 14px;background:var(--panel-2, var(--panel))}
+.note-blk .k{font-size:12px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--brun)}
+.note-blk .nv{display:flex;align-items:center;gap:10px;margin-top:4px}
+.note-blk .nv b{font:600 28px/1.1 var(--display)}
+.note-blk .nv > span:not(.stars){color:var(--muted)}
+.note-blk:not(.pot) .stars{color:var(--faite);font-size:16px}
+.note-blk p{margin:4px 0 10px;font-size:13.5px;color:var(--muted);line-height:1.45}
+.note-blk.pot{border:1.5px dashed var(--or);background:var(--bg)}
+.note-blk.pot .nv b{color:var(--or)}
+.note-blk .stars.pot,.stars.pot{color:var(--or);letter-spacing:1px}
+.note-blk .stars.pot i,.stars.pot i{font-style:normal;color:var(--or);opacity:.75}
+.pot-mini{font-size:12.5px;font-weight:700;color:var(--or);border:1px dashed var(--or);border-radius:99px;padding:0 7px;white-space:nowrap}
 /* Pastilles de regroupement */
 .groupe{display:flex;align-items:center;justify-content:center;border-radius:50%;background:var(--forest);color:#fff;
   border:3px solid var(--bg);box-shadow:0 2px 8px rgba(0,0,0,.3);font:700 14px/1 var(--body);cursor:pointer}

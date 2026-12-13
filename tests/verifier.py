@@ -102,6 +102,13 @@ async def main():
                 await pg.evaluate(f"location.hash = '#c={d['cabanes'][0]['id']}'")
                 await pg.wait_for_timeout(600)
                 ok(await pg.is_visible("#detail h3"), "une fiche de cabane s'ouvre par son lien")
+                for st, cls, txt in [("faite", ".note-blk:not(.pot)", "avis"), ("afaire", ".note-blk.pot", "première note")]:
+                    cid = next((c["id"] for c in d["cabanes"] if c.get("statut") == st), None)
+                    if cid:
+                        await pg.evaluate(f"location.hash = '#c={cid}'")
+                        await pg.wait_for_timeout(500)
+                        t = await pg.evaluate(f"(e => e ? e.innerText : '')(document.querySelector('#detail {cls}'))")
+                        ok(txt in t.lower(), f"fiche {'testée' if st == 'faite' else 'non testée'} : bloc note affiché")
                 await pg.wait_for_timeout(900)
                 nn = await pg.evaluate("document.querySelectorAll('.pin-note').length")
                 ok(nn > 0, f"en zoomant, la note s'affiche à côté des maisons testées ({nn})")
