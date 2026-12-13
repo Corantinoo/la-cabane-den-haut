@@ -43,6 +43,26 @@ def donnees() -> str:
         if c.get("id") in sensibles and c.get("lat") is not None:
             c["lat"], c["lng"], c["approx"] = round(c["lat"], 2), round(c["lng"], 2), True
             c.pop("trace", None); c.pop("departLat", None); c.pop("departLng", None)
+    verif = RACINE / "data/verification.json"
+    if verif.exists():   # données vérifiées (description, accès, dernier état connu, alertes) : le carnet garde le dernier mot
+        v = json.loads(verif.read_text(encoding="utf-8")).get("cabanes", {})
+        for c in d.get("cabanes", []):
+            e = v.get(c.get("id"))
+            if not e:
+                continue
+            for k in ("depart", "duree", "dplus"):
+                if e.get(k) and not c.get(k):
+                    c[k] = e[k]
+            al = e.get("alerte")
+            if al and any((v.get("date") or "")[:7] >= (al.get("date") or "9999") for v in c.get("visites") or []):
+                al = None   # Corantin y est repassé depuis l'alerte : sa visite fait foi
+            for k in ("desc", "releve", "source"):
+                if e.get(k):
+                    c["verif_" + k] = e[k]
+            if al:
+                c["verif_alerte"] = al
+                if al.get("niveau") == "degradee":
+                    c["etat"] = "Délabré"
     return json.dumps(d, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
 
 
