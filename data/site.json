@@ -10,5 +10,12 @@
   "facebook": "",
   "strava": "",
   "site": ""
- }
+ },
+ "hebergeur": {
+  "nom": "Cloudflare, Inc.",
+  "adresse": "101 Townsend St, San Francisco, CA 94107, États-Unis",
+  "telephone": "+1 650 319 8930"
+ },
+ "_aide_sensibles": "Identifiants des cabanes fragiles : leur position publiée est arrondie (environ 1 km) et les liens vers le point exact disparaissent. Exemple : [\"xl-tremul\"].",
+ "cabanes_sensibles": []
 }

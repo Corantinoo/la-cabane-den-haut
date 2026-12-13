@@ -3,6 +3,7 @@
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: geolocation=(self), camera=(), microphone=()
   X-Frame-Options: SAMEORIGIN
+  X-Robots-Tag: noindex, nofollow
 
 /index.html
   Cache-Control: public, max-age=0, must-revalidate
