@@ -315,27 +315,22 @@ map.addControl(new Legende());
 function majLegende(){
   document.querySelectorAll(".legende [data-c]").forEach(b => b.classList.toggle("on", b.dataset.c === modeCouleur));
   const it = $("#lgItems"); if (!it) return;
-  const ico = (t, creux, coul) => `<svg class="lg-rep${creux?" creux":""}" viewBox="0 0 18 18" style="--c:${coul}" aria-hidden="true"><g class="f">${forme(t)}</g></svg>`;
+  const ico = (t, creux, coul) => `<span class="pin lg-pin${creux?" creux":""}">${pinSvg.replace("<svg", `<svg style="--c:${coul}" aria-hidden="true"`)}</span>`;
   it.innerHTML = (modeCouleur === "statut"
     ? `<div>${ico("", false, "var(--faite)")}${P("Faite (déjà visitée)","Testée")}</div>`
     : `<div><span class="lg-grad"></span> Note 1 → 5</div><div>${ico("", false, "var(--n0)")}${P("Faite, pas notée","Testée, pas notée")}</div>`)
     + `<div>${ico("", true, "var(--afaire)")}${P("À faire","Non testée")}</div><div><span class="coeur" style="width:11px;text-align:center">♥</span>Coup de cœur${P(""," de " + OUVREUR)}</div>`
-    + `<div class="lg-formes">${[["Cabane non gardée","non gardée"],["Cabane pastorale","pastorale"],["Refuge gardé","refuge"],["Orri / abri","orri"]].map(([t,l]) => `<span>${ico(t, false, "var(--muted)")}${l}</span>`).join("")}</div>`
     + (typeof riOn !== "undefined" && riOn ? `<div><i style="background:#fff;box-shadow:inset 0 0 0 2px #56604F"></i>Autres abris (refuges.info), non vérifiés</div>` : "");
 }
 
 const pinSvg = `<svg viewBox="0 0 32 40"><path class="p" d="M16 38.5S3.5 24.5 3.5 15.5a12.5 12.5 0 1 1 25 0c0 9-12.5 23-12.5 23z"/><path class="h" d="M9.5 17.5 16 11l6.5 6.5V22h-13z"/><circle class="cc" cx="26" cy="5.5" r="4.5"/></svg>`;
-/* Repère : la forme dit le type de cabane, le remplissage dit si elle est testée (plein) ou non (creux) */
-const FORMES = {
-  "Cabane pastorale": '<rect x="3.5" y="3.5" width="11" height="11" rx="3"/>',
-  "Refuge gardé": '<path d="M9 2.6 15.8 14.6H2.2Z"/>', "Gîte d'étape": '<path d="M9 2.6 15.8 14.6H2.2Z"/>',
-  "Orri / abri": '<path d="M9 1.8 16.2 9 9 16.2 1.8 9Z"/>'
-};
-const forme = t => FORMES[t] || '<circle cx="9" cy="9" r="6.2"/>';
-function icone(c, sel){
-  const creux = c.statut === "afaire";
-  return L.divIcon({className:"rep"+(creux?" creux":"")+(c.coeur?" coeur":"")+(sel?" sel":""), iconSize:[24,24], iconAnchor:[12,12],
-    html:`<svg viewBox="0 0 18 18" style="--c:${couleur(c)}" aria-hidden="true"><g class="f" stroke-linejoin="round">${forme(c.type)}</g><circle class="cc" cx="15.5" cy="2.5" r="2.6"/></svg>`});
+/* Repère : la maison. Pleine = testée (couleur selon le statut ou la note), claire bordée de couleur = non testée.
+   En zoomant (14 et plus), la note s'affiche à côté des cabanes testées. Le type de cabane reste dans la fiche et les filtres. */
+const ZOOM_NOTES = 14;
+function icone(c, sel, z){
+  const creux = c.statut === "afaire", n = !creux && (z ?? map.getZoom()) >= ZOOM_NOTES ? noteAff(c) : 0;
+  return L.divIcon({className:"pin"+(creux?" creux":"")+(c.coeur?" coeur":"")+(sel?" sel":""), iconSize:[30,38], iconAnchor:[15,37],
+    html:pinSvg.replace("<svg", `<svg style="--c:${couleur(c)}"`) + (n ? `<span class="pin-note">${fr1(n)}</span>` : "")});
 }
 const iconeTmp = L.divIcon({className:"pin tmp", html:pinSvg, iconSize:[30,38], iconAnchor:[15,37]});
 const iconeDepart = L.divIcon({className:"flag", html:`<svg viewBox="0 0 28 34"><path d="M5 33V3" stroke="#1c2924" stroke-width="2.5" stroke-linecap="round"/><path d="M6 3h17l-4 6 4 6H6z" fill="#2c7a4b" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/></svg>`, iconSize:[28,34], iconAnchor:[5,33]});
@@ -518,7 +513,7 @@ function dessinerReperes(){
   for (const g of groupes){
     if (g.cs.length === 1){
       const c = g.cs[0];
-      const m = L.marker([c.lat, c.lng], {icon:icone(c, c.id===selId), title:c.nom, alt:c.nom, riseOnHover:true, zIndexOffset:c.id===selId?500:0});
+      const m = L.marker([c.lat, c.lng], {icon:icone(c, c.id===selId, z), title:c.nom, alt:c.nom, riseOnHover:true, zIndexOffset:c.id===selId?500:0});
       m.on("click", () => ouvrirDetail(c.id, false));
       m.addTo(calque); marqueurs.set(c.id, m);
     } else {
