@@ -339,8 +339,20 @@ function voit(C, r){   // la ligne de vue caméra → repère passe-t-elle au-de
   return true;
 }
 const RANG = ["Aneto","Vignemale","Pic du Midi d'Ossau","Canigou","Mont Perdu","Pica d'Estats","Pic du Midi de Bigorre","Balaïtous","Pic d'Anie","La Rhune","Carlit","Mont Valier","Posets","Puigmal","Néouvielle","Pic d'Orhy","Comapedrosa"];
-let survol = null, zonesTexte = [];
-function mesurerTextes(){ zonesTexte = [...document.querySelectorAll("[data-evite]")].map(e => e.getBoundingClientRect()); }
+let survol = null, zonesTexte = [], etiquettes = [];
+/* Zones à ne pas recouvrir : la place réellement occupée par le texte et les boutons (pas toute la largeur de leur bloc) */
+function mesurerTextes(){
+  const zones = [], base = ACC.getBoundingClientRect();
+  for (const bloc of ACC.querySelectorAll("[data-evite]")){
+    for (const el of bloc.querySelectorAll("h1, p, b, span, small, button, .piste")){
+      if (el.closest("button") && el.tagName !== "BUTTON") continue;
+      let rects = [el.getBoundingClientRect()];
+      if (!/BUTTON|DIV/.test(el.tagName)){ const r = document.createRange(); r.selectNodeContents(el); rects = [...r.getClientRects()]; }
+      for (const z of rects) if (z.width && z.height) zones.push({left: z.left - base.left, right: z.right - base.left, top: z.top - base.top, bottom: z.bottom - base.top});
+    }
+  }
+  zonesTexte = zones;
+}
 function dessinerDessus(t, M, C){
   const g = go; g.clearRect(0, 0, W, H);
   if (t - dernierTest > 250){ dernierTest = t; for (const r of reperes){ const p = projeter(C.vp, r.u, r.v, r.z); visibles.set(r, p && p[0] > -20 && p[0] < W + 20 && p[1] > 0 && p[1] < H && voit(C, r)); } }
@@ -365,14 +377,15 @@ function dessinerDessus(t, M, C){
   for (const r of reperes){ if (r.type !== "sommet" || !visibles.get(r)) continue; const p = projeter(C.vp, r.u, r.v, r.z); if (p) pos.push({r, x: p[0], y: p[1], rang: RANG.indexOf(r.nom)}); }
   pos.sort((a, b) => a.rang - b.rang);
   const pris = [], encre = rgba(M.texte), halo = M.lampes > .8 ? "rgba(10,20,18,.5)" : "rgba(250,244,232,.45)";
-  g.textAlign = "center"; g.lineJoin = "round";
+  g.textAlign = "center"; g.lineJoin = "round"; etiquettes = pris;
   for (const p of pos){
     g.font = `italic 400 ${W < 720 ? 12.5 : 14}px Fraunces, Georgia, serif`;
     const w = g.measureText(p.r.nom).width + 12; if (p.x - w/2 < 6 || p.x + w/2 > W - 6) continue;
     let ly = p.y - 30, e = 0; while (pris.some(q => Math.abs(q.x - p.x) < (q.w + w)/2 && Math.abs(q.y - ly) < 32) && e < 3){ ly -= 32; e++; }
     if (e >= 3) continue;
-    if (zonesTexte.some(z => p.x + w/2 > z.left - 8 && p.x - w/2 < z.right + 8 && ly - 26 < z.bottom + 6 && p.y > z.top)) continue;
-    pris.push({x: p.x, y: ly, w});
+    // l'étiquette (nom + altitude) et son trait ne doivent pas passer sur un texte ou un bouton
+    if (zonesTexte.some(z => p.x + w/2 > z.left - 6 && p.x - w/2 < z.right + 6 && ly - 27 < z.bottom + 4 && p.y > z.top - 4)) continue;
+    pris.push({x: p.x, y: ly, w, nom: p.r.nom});
     const alt = `${p.r.alt.toLocaleString("fr-FR")} m`;
     g.globalAlpha = ap * .75; g.strokeStyle = encre; g.lineWidth = .8; g.beginPath(); g.moveTo(p.x, ly + 5); g.lineTo(p.x, p.y - 3); g.stroke();
     g.globalAlpha = ap; g.strokeStyle = halo; g.lineWidth = 3; g.strokeText(p.r.nom, p.x, ly); g.fillStyle = encre; g.fillText(p.r.nom, p.x, ly);
@@ -466,6 +479,7 @@ window.Accueil = {
   rejouer: () => { t0 = performance.now(); },
   texteHeure,
   entrer: () => entrer(),
+  sommetsLegendes: () => etiquettes.map(e => e.nom),
   ouvert: () => !fini,
 };
 
