@@ -85,6 +85,11 @@ async def main():
             ok(await pg.is_visible("#detail h3"), "un clic sur un repère ouvre directement la fiche")
             await pg.screenshot(path=str(CAPT / f"{nom}-carte-fiche.png"))
             await pg.evaluate("location.hash = '#carte'")
+            nav = await pg.evaluate("[...document.querySelectorAll('#tabs .nav')].filter(x => x.offsetParent).map(x => x.innerText.trim())")
+            attendu = 4 if nom == "mobile" else 5
+            ok(len(nav) == attendu, f"navigation : {len(nav)} entrées ({', '.join(nav)})")
+            deborde = await pg.evaluate("(r => r.scrollWidth > r.clientWidth + 1)(document.querySelector('#tabs'))")
+            ok(not deborde, "la barre de navigation tient sans défiler")
             for page in PAGES:
                 await pg.evaluate(f"location.hash = '#{page}'")
                 await pg.wait_for_timeout(250)

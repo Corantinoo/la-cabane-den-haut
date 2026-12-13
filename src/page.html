@@ -2,14 +2,14 @@
   <nav class="rail" id="tabs" aria-label="Navigation principale">
     <button class="rail-brand" type="button" data-page="carte" aria-label="les cabanes d'en haut, retour à la carte"><svg aria-hidden="true"><use href="#i-toit"/></svg><span>les cabanes<br>d'en haut</span></button>
     <button class="nav on" type="button" data-page="carte"><svg aria-hidden="true"><use href="#i-carte"/></svg>Carte</button>
-    <button class="nav" type="button" data-page="classement"><svg aria-hidden="true"><use href="#i-podium"/></svg>Classement</button>
-    <button class="nav" type="button" data-page="culture"><svg aria-hidden="true"><use href="#i-livre"/></svg><span>Coin culture</span></button>
+    <button class="nav nav-hors" type="button" data-page="classement"><svg aria-hidden="true"><use href="#i-podium"/></svg>Classement</button>
+    <button class="nav" type="button" data-page="culture"><svg aria-hidden="true"><use href="#i-livre"/></svg><span>Culture</span></button>
     <button class="nav" type="button" data-page="guide"><svg aria-hidden="true"><use href="#i-boussole"/></svg>Guide</button>
-    <button class="nav" type="button" data-page="participer"><svg aria-hidden="true"><use href="#i-proposer"/></svg>Participer</button>
+    <button class="nav nav-hors" type="button" data-page="participer"><svg aria-hidden="true"><use href="#i-proposer"/></svg>Participer</button>
     <button class="nav no-partage" type="button" data-page="contrib"><svg aria-hidden="true"><use href="#i-boite"/></svg><span>À relire</span></button>
     <span class="spacer"></span>
-    <button class="nav" type="button" data-page="profil"><span class="avatar-mini" id="railAvatar" aria-hidden="true">?</span>Mon profil</button>
-    <button class="nav" type="button" data-page="apropos"><svg aria-hidden="true"><use href="#i-info"/></svg>À propos</button>
+    <button class="nav" type="button" data-page="profil"><span class="avatar-mini" id="railAvatar" aria-hidden="true">?</span>Mon carnet</button>
+    <button class="nav nav-bureau" type="button" data-page="apropos"><svg aria-hidden="true"><use href="#i-info"/></svg>À propos</button>
   </nav>
 
   <div class="main">
@@ -19,6 +19,7 @@
       <div class="tools">
         <button class="btn primary no-partage" id="btnAdd" type="button" title="Ajouter une cabane au carnet" aria-label="Ajouter une cabane"><svg><use href="#i-plus"/></svg><span class="lbl">Ajouter une cabane</span></button>
         <button class="btn soft no-partage" id="btnRI" type="button" aria-pressed="false" title="Afficher aussi les autres abris connus (refuges.info), non vérifiés" aria-label="Afficher les autres abris connus de refuges.info"><svg><use href="#i-ri"/></svg><span class="lbl">Autres abris</span></button>
+        <button class="btn primary partage-only" type="button" data-page="participer" title="Proposer une cabane, donner un avis, signaler un état" aria-label="Participer"><svg><use href="#i-proposer"/></svg><span class="lbl">Participer</span></button>
         <button class="btn soft icon" id="btnLoc" type="button" title="Me localiser" aria-label="Me localiser"><svg><use href="#i-loc"/></svg></button>
         <details class="menu" id="menuData">
           <summary class="btn soft" title="Sauvegarde, export et partage" aria-label="Données : sauvegarde, export et partage"><svg><use href="#i-db"/></svg><span class="lbl">Données</span><span class="bkdot no-partage" id="bkDot"></span></summary>
@@ -70,6 +71,7 @@
                 <button class="btn soft sm" type="button" id="btnFiltres" aria-expanded="false" aria-controls="fpanel"><svg><use href="#i-filtre"/></svg>Filtres <span class="badge" id="nbFiltres"></span></button>
                 <button class="linkbtn" type="button" id="resetF" hidden>Tout effacer</button>
                 <span class="grow"></span>
+                <button class="linkbtn partage-only" type="button" data-page="classement">Classement</button>
                 <select id="tri" aria-label="Trier par"></select>
               </div>
               <div class="actifs" id="actifs"></div>
@@ -492,6 +494,7 @@
         <div class="wrap">
           <div class="ph"><div><h2>Le guide du bon randonneur</h2><p>Tu débutes, ou tu n'as jamais dormi en cabane ? Voici l'essentiel pour partir bien préparé, revenir en forme, et laisser la montagne comme tu l'as trouvée.</p></div></div>
           <div class="guide" id="guideCorps"></div>
+          <p class="partage-only" style="margin-top:28px"><button class="linkbtn" type="button" data-page="apropos">À propos du site, mentions et contact</button></p>
         </div>
       </div>
 
