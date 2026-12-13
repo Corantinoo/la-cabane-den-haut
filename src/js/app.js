@@ -170,6 +170,7 @@ const couleur = c => c.statut === "afaire" ? "var(--afaire)" : (modeCouleur === 
 const badgeRess = c => ressenti(c) ? `<span class="ress" title="${P("Mon ressenti","Note")}">★ ${fr1(ressenti(c))}</span>` : "";
 const badgeCrit = c => score(c) ? `<span class="score" style="--c:${couleurScore(score(c))}" title="Note par critères">${fr1(score(c))}</span>` : "";
 const badgeScore = c => (badgeRess(c) + badgeCrit(c)) || `<span class="score vide">–</span>`;
+function etoilesPot(n){ n = Math.round(n||0); return `<span class="stars pot" aria-label="environ ${n} sur 5">${"★".repeat(n)}<i>${"☆".repeat(5-n)}</i></span>`; }
 function etoiles(n){ n = Math.round(n||0); return `<span class="stars" aria-label="${n} sur 5">${"★".repeat(n)}<i>${"★".repeat(5-n)}</i></span>`; }
 function acces(c){ return [c.dist!=null?fmtKm(c.dist):"", c.dplus!=null?c.dplus+" m D+":"", c.duree||""].filter(Boolean).join(" · "); }
 function feats(c){
@@ -489,7 +490,7 @@ function rendre(){
     <div class="card${c.id===selId?" sel":""}" data-id="${esc(c.id)}" tabindex="0" role="button">
       <span class="dot" style="background:${couleur(c)}"></span>
       <h3>${c.coeur?'<span class="coeur" aria-label="Coup de cœur">♥</span> ':""}${esc(c.nom)}</h3>
-      <span class="right"><span class="alt">${fmtAlt(c.alt)}</span>${c.statut==="faite"?badgeScore(c):""}</span>
+      <span class="right"><span class="alt">${fmtAlt(c.alt)}</span>${c.statut==="faite"?badgeScore(c):(modePartage && c.potentiel ? `<span class="pot-mini" title="Potentiel estimé, avant visite">≈ ${fr1(c.potentiel)}</span>` : "")}</span>
       <div class="meta">${esc(c.type)}${c.massif?" · "+esc(c.massif):""}${acces(c)?" · "+esc(acces(c)):""}</div>
       <div class="feats">${tagStatut(c)}${c.statut==="afaire"&&c.envie?etoiles(c.envie):""}${feats(c)}${c.exemple?'<span class="tag ex">exemple</span>':""}</div>
     </div>`).join("");
@@ -680,9 +681,21 @@ function rendreDetail(){
   const stats = [["Altitude", c.alt!=null ? fmtAlt(c.alt) : ""], ["Places", c.places ? String(c.places) : ""], ["Accès", c.duree || (c.dist!=null ? fmtKm(c.dist) : "")]].filter(([,v]) => v);
   const signature = P("Mon mot, affiché sur le site", `Le mot de ${OUVREUR}`);
   const noteTxt = modePartage
-    ? (note ? `${etoiles(note)} <span>${fr1(note)} / 5 · 1 avis</span>` : "")
+    ? ""
     : [r ? `<span class="ress" title="Mon ressenti">★ ${fr1(r)}</span>` : "", s ? `<span class="score" style="--c:${couleurScore(s)}" title="Note par critères">${fr1(s)}</span>` : ""].filter(Boolean).join(" ");
-  const motBlk = (c.mot || note || hasCrit) ? `<figure class="mot">
+  /* Bloc note du site public : une estimation (potentiel, avant visite) ne ressemble jamais à une vraie note.
+     Le nombre d'avis est toujours affiché ; pour l'instant, seule la note de Corantin existe. */
+  const blocNote = !modePartage ? "" : c.statut === "afaire"
+    ? (c.potentiel
+      ? `<div class="note-blk pot"><div class="k">Potentiel estimé · avant visite</div><div class="nv"><b>≈ ${fr1(c.potentiel)}</b>${etoilesPot(c.potentiel)}</div>
+         <p>Estimation de ${OUVREUR} d'après le cadre, l'accès et l'expérience. Ce n'est pas une note : personne ne l'a encore notée sur place.</p>
+         <button class="btn soft sm" type="button" data-avis-note>J'y suis allé · donner la première note</button></div>`
+      : `<div class="note-blk pot"><div class="k">Non testée</div><p>Personne ne l'a encore notée sur place. Tu y es allé ? Ta note sera la première.</p>
+         <button class="btn soft sm" type="button" data-avis-note>Donner la première note</button></div>`)
+    : (note ? `<div class="note-blk"><div class="k">Note · 1 avis</div><div class="nv"><b>${fr1(note)}</b><span>/ 5</span>${etoiles(note)}</div>
+         <p>Première note, celle de ${OUVREUR} après sa visite. Elle s'affinera avec les vôtres.</p>
+         <button class="btn soft sm" type="button" data-avis-note>Ajouter ma note</button></div>` : "");
+  const motBlk = (c.mot || (!modePartage && (note || hasCrit)) || (modePartage && hasCrit)) ? `<figure class="mot">
       ${c.mot ? `<blockquote>${esc(c.mot)}</blockquote>` : (modePartage ? "" : `<p class="hint">Pas encore de mot public. Écris-le dans « Modifier » : c'est lui qui s'affiche sur le site.</p>`)}
       <figcaption>${noteTxt}<span>${signature}${nbNuits(c) ? ` · ${nbNuits(c)} nuit${nbNuits(c)>1?"s":""} sur place` : ""}</span></figcaption>
       ${hasCrit ? `<details><summary>Détail de la note${nbRetNotes ? ` (moyenne de ${nbRetNotes} sortie${nbRetNotes>1?"s":""})` : ""}</summary><div class="crits">${CRITERES.map(([k,l]) => { const v = c.crit[k]||0; return `<div class="crit"><span>${l}</span><span class="bar"><i style="width:${v*20}%"></i></span><b>${v?(Number.isInteger(v)?v:fr1(v)):"–"}</b></div>`; }).join("")}</div></details>` : ""}
@@ -707,6 +720,7 @@ function rendreDetail(){
       <div class="det-tags">${tagStatut(c)}${c.exemple?'<span class="tag ex">exemple</span>':""}${c.partageePar?`<span class="tag">partagée par ${esc(c.partageePar)}</span>`:""}</div>
     </div>
     ${stats.length ? `<div class="det-stats" style="grid-template-columns:repeat(${stats.length},minmax(0,1fr))">${stats.map(([l,v]) => `<div class="stat"><div class="l">${l}</div><div class="v">${esc(v)}</div></div>`).join("")}</div>` : ""}
+    ${blocNote}
     ${accesLigne ? `<p class="acces-line">${accesLigne}${c.trace ? " · tracé sur la carte" : ""}</p>` : ""}
     <div class="det-actions">
       <button class="btn primary no-partage" type="button" id="dRetour"><svg><use href="#i-check"/></svg>${c.statut==="afaire"?"J'y suis allé":"Donner mon avis"}</button>
@@ -747,6 +761,7 @@ function rendreDetail(){
   $("#dShare").onclick = () => modePartage ? partagerLien(c) : ouvrirPartage("une", c.id);
   $("#dSignal").onclick = () => signalerEtat(c);
   $("#dAvis").onclick = () => donnerAvis(c);
+  document.querySelectorAll("#detail [data-avis-note]").forEach(b => b.onclick = () => donnerAvis(c));
   if ($("#d3D")) $("#d3D").onclick = () => ouvrir3D(c);
   $("#detail").querySelectorAll("[data-avdel],[data-sigdel]").forEach(b => b.onclick = () => {
     if (!b.classList.contains("arm")){ b.classList.add("arm"); b.textContent = "Confirmer ?"; return; }
@@ -1058,6 +1073,7 @@ $("#f-equip").innerHTML = EQUIP.map(([k,l]) => `<label class="ck"><input type="c
 $("#f-warn").innerHTML = WARN.map(([k,l]) => `<label class="ck"><input type="checkbox" id="wa-${k}"> ${esc(l)}</label>`).join("");
 $("#f-saisons").innerHTML = SAISONS.map(([k,l]) => `<label class="ck"><input type="checkbox" id="sa-${k}"> ${l}</label>`).join("");
 const envieW = rateWidget($("#f-envie"), "Envie sur 5");
+const potW = rateWidget($("#f-potentiel"), "Potentiel estimé sur 5");
 const critF = {}, critR = {};
 $("#f-crit").innerHTML = CRITERES.map(([k,l]) => `<div class="critrow"><span>${l}</span><span id="fc-${k}"></span></div>`).join("");
 $("#r-crit").innerHTML = CRITERES.map(([k,l]) => `<div class="critrow"><span>${l}</span><span id="rc-${k}"></span></div>`).join("");
@@ -1067,7 +1083,7 @@ const ressF = rateWidget($("#f-ressenti"), "Ressenti sur 5"), ressR = rateWidget
 const CHAMPS = ["nom","type","statut","lat","lng","alt","massif","depart","dist","dplus","duree","difficulte","balisage","etat","chauffage","bois","eau","couchage","places","ouverture","reseau","mot","notes","lien"];
 const NUMS = new Set(["lat","lng","alt","dist","dplus","places"]);
 let retourVue = "liste";
-function majStatutForm(){ const af = $("#f-statut").value === "afaire"; $("#wrapEnvie").hidden = !af; $("#fsCrit").hidden = af; }
+function majStatutForm(){ const af = $("#f-statut").value === "afaire"; $("#wrapEnvie").hidden = !af; $("#wrapPot").hidden = !af; $("#fsCrit").hidden = af; }
 $("#f-statut").addEventListener("change", majStatutForm);
 
 function ouvrirFiche(c){
@@ -1081,7 +1097,7 @@ function ouvrirFiche(c){
   WARN.forEach(([k]) => $("#wa-"+k).checked = !!edition.warn[k]);
   SAISONS.forEach(([k]) => $("#sa-"+k).checked = edition.saisons.includes(k));
   $("#f-coeur").checked = !!edition.coeur;
-  envieW.set(edition.envie||0); ressF.set(edition.ressenti||0); $("#f-berger").checked = !!edition.berger;
+  envieW.set(edition.envie||0); potW.set(edition.potentiel||0); ressF.set(edition.ressenti||0); $("#f-berger").checked = !!edition.berger;
   CRITERES.forEach(([k]) => critF[k].set(edition.crit[k]||0));
   majStatutForm();
   $("#ficheTitre").textContent = edition.id ? "Modifier" : "Nouvelle cabane";
@@ -1133,7 +1149,7 @@ function enregistrer(){
   d.equip = {}; EQUIP.forEach(([k]) => { if ($("#eq-"+k).checked) d.equip[k] = true; });
   d.warn = {}; WARN.forEach(([k]) => { if ($("#wa-"+k).checked) d.warn[k] = true; });
   d.saisons = SAISONS.filter(([k]) => $("#sa-"+k).checked).map(([k]) => k);
-  d.coeur = $("#f-coeur").checked; d.envie = envieW.get(); d.ressenti = ressF.get(); d.berger = $("#f-berger").checked;
+  d.coeur = $("#f-coeur").checked; d.envie = envieW.get(); d.potentiel = d.statut === "afaire" ? potW.get() : 0; d.ressenti = ressF.get(); d.berger = $("#f-berger").checked;
   d.crit = {}; CRITERES.forEach(([k]) => { const v = critF[k].get(); if (v) d.crit[k] = v; });
   const err = $("#formErr");
   if (!d.nom){ err.textContent = "Donne un nom à la cabane."; err.hidden = false; $("#f-nom").focus(); return; }
