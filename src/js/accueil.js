@@ -1,14 +1,24 @@
-/* Écran d'accueil « les cabanes d'en haut » — les Pyrénées en vraie 3D, vues depuis la France.
+/* Écran d'accueil (site public) — les Pyrénées en vraie 3D, vues depuis la France.
+   Montré à l'arrivée sur la page sans ancre, une fois par session, si le navigateur sait faire du WebGL 2.
+   « Entrer sur la carte » plonge vers la portion de chaîne regardée et ouvre la carte à cet endroit (événement « accueil-entrer »).
+   Les altitudes (relief/relief.png, ~540 Ko) ne se chargent que pour cet écran. Générées par tools/relief3d/exporter.py.
    Le relief vient des altitudes SRTM (relief.png, 1 niveau de gris = 15 m) ; une caméra longe la chaîne à ~35 km au nord des crêtes,
    vers 2 600 m d'altitude, et regarde vers le sud : la Méditerranée est à gauche, l'Atlantique à droite.
    Style : couleurs du terrain selon l'altitude et la pente, lumière du vrai soleil, perspective aérienne (façon Firewatch),
    traits d'encre sur les silhouettes des crêtes. WebGL 2, sans bibliothèque. */
 (function(){
 "use strict";
-const META = window.RELIEF_META, IMG = window.RELIEF_IMG;
-const ciel = document.getElementById("ciel"), cv = document.getElementById("terrain"), sur = document.getElementById("dessus");
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const ACC = document.getElementById("accueil"), CLE_VU = "cabanes-accueil-vu";
+const DONNEES = (() => { try { return JSON.parse(document.getElementById("donneesPartagees").textContent || "null"); } catch(e){ return null; } })();
+let vuSession = false; try { vuSession = sessionStorage.getItem(CLE_VU) === "1"; } catch(e){}
+const economie = navigator.connection && navigator.connection.saveData;
+if (!ACC || !DONNEES || !Array.isArray(DONNEES.cabanes) || !document.body.classList.contains("partage") || location.hash || vuSession || economie) return;
+const ciel = document.getElementById("acCiel"), cv = document.getElementById("acTerrain"), sur = document.getElementById("acDessus");
 const gc = ciel.getContext("2d"), go = sur.getContext("2d");
 const gl = cv.getContext("webgl2", {antialias: false, premultipliedAlpha: false, alpha: true});
+if (!gl) return;
+let META = null;
 const reduit = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const EXAG = 2.3;                          // relief un peu accentué, pour la lisibilité à 35 km
 const rad = Math.PI / 180;
@@ -16,9 +26,9 @@ let W = 0, H = 0, dpr = 1, t0 = performance.now();
 const reglage = {date: null};
 
 /* ---------- Repère : u le long de la chaîne (km depuis l'Atlantique), v vers la France (km), z altitude (km, accentuée) ---------- */
-const Rp = META.repere, KX = 111.32 * Math.cos(Rp.lat0), KY = 110.57;
+let Rp, KX, KY, NX, NY, det;
 const versUV = (lon, lat) => { const x = lon * KX - Rp.o[0], y = lat * KY - Rp.o[1]; return [x*Rp.e[0] + y*Rp.e[1], x*Rp.n[0] + y*Rp.n[1]]; };
-const NX = META.largeur, NY = META.hauteur;
+
 
 /* ---------- Altitudes ---------- */
 let hauteurs = null;   // Float32 en mètres
@@ -35,7 +45,7 @@ function altitudeLL(lon, lat){   // bilinéaire, mètres
   return H0*(1-a)*(1-b) + H1*a*(1-b) + H2*(1-a)*b + H3*a*b;
 }
 // inverse du repère : (u, v) → lon/lat
-const det = Rp.e[0]*Rp.n[1] - Rp.e[1]*Rp.n[0];
+
 const versLL = (u, v) => { const x = ( Rp.n[1]*u - Rp.e[1]*v) / det + Rp.o[0], y = (-Rp.n[0]*u + Rp.e[0]*v) / det + Rp.o[1]; return [x / KX, y / KY]; };
 const altitudeUV = (u, v) => { const [lo, la] = versLL(u, v); return altitudeLL(lo, la); };
 
@@ -182,8 +192,9 @@ const U_MIN = 62, U_MAX = 392, RECUL = 72, ALT_CAM = 1.7, VISEE = -.9;
 const cam = {u: 222, cible: 222, auto: true, dir: -1, vitesse: 0, repos: 0, pause: false};
 function camera(t){
   const intro = reduit ? 1 : easeOut((t - 200) / 3200);
-  const u = cam.u, v = creteEn(u) + RECUL, z = (ALT_CAM + (1 - intro) * 1.4) * EXAG;
-  const oeil = [u, z, -v], visee = [u, z - Math.tan((VISEE + (1-intro)*1.2) * rad) * RECUL, -(creteEn(u) - 2)];
+  const k = reduit || !plongee ? 0 : easeInOut((performance.now() - plongee) / 1400);   // plongée : on s'approche des crêtes en piquant vers elles
+  const u = cam.u, v = creteEn(u) + RECUL * (1 - .8 * k), z = (ALT_CAM + (1 - intro) * 1.4 + k * 4) * EXAG;
+  const oeil = [u, z, -v], visee = [u, z - Math.tan((VISEE + (1-intro)*1.2 + k * 26) * rad) * RECUL, -(creteEn(u) - 2)];
   const asp = W / H, fovH = (W < 720 ? 20 : 28) * rad, fovY = 2 * Math.atan(Math.tan(fovH / 2) / asp);
   return {oeil, vp: mul(perspective(fovY, asp, .3, 300), regard(oeil, visee)), pos: [u, v, z], intro};
 }
@@ -237,12 +248,13 @@ function palette(el, matin){
 
 /* ---------- Mise en page ---------- */
 const easeOut = x => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
+const easeInOut = x => { x = Math.min(1, Math.max(0, x)); return x < .5 ? 4*x*x*x : 1 - Math.pow(-2*x + 2, 3) / 2; };
 function taille(){
-  dpr = Math.min(devicePixelRatio || 1, 1.75); W = innerWidth; H = innerHeight;
+  dpr = Math.min(devicePixelRatio || 1, 1.75); W = ACC.clientWidth || innerWidth; H = ACC.clientHeight || innerHeight;
   for (const c of [ciel, cv, sur]){ c.width = Math.round(W*dpr); c.height = Math.round(H*dpr); }
   gc.setTransform(dpr,0,0,dpr,0,0); go.setTransform(dpr,0,0,dpr,0,0);
 }
-addEventListener("resize", taille);
+
 
 /* ---------- Le ciel (2D, derrière le terrain) ---------- */
 const etoiles = Array.from({length: 240}, () => ({x: Math.random(), y: Math.random()*.6, r: Math.random()*1.1+.25, p: Math.random()*6.28}));
@@ -258,7 +270,7 @@ function dessinerCiel(t, M, S, d, C){
     if (!reduit && t > prochaine){ filante = {x: .2 + Math.random()*.7, y: .05 + Math.random()*.2, t}; prochaine = t + 9000 + Math.random()*15000; }
     if (filante){ const k = (t - filante.t) / 900; if (k > 1) filante = null; else { const x = filante.x*W - k*W*.18, y = filante.y*H + k*H*.08, l = g.createLinearGradient(x, y, x + W*.06, y - H*.03); l.addColorStop(0, `rgba(255,250,235,${nuit*(1-k)})`); l.addColorStop(1, "rgba(255,250,235,0)"); g.globalAlpha = 1; g.strokeStyle = l; g.lineWidth = 1.4; g.beginPath(); g.moveTo(x, y); g.lineTo(x + W*.06, y - H*.03); g.stroke(); } }
     g.globalAlpha = 1;
-    const ph = phaseLune(+d), lx = W * .8, ly = H * .15, r = Math.max(13, Math.min(W, H) * .024);
+    const ph = phaseLune(+d), lx = W * (W < 720 ? .86 : .8), ly = H * (W < 720 ? .37 : .15), r = Math.max(13, Math.min(W, H) * .024);
     const k = Math.cos(ph * 2 * Math.PI), croit = ph < .5;
     g.save(); g.globalAlpha = nuit; g.fillStyle = "rgba(236,230,210,.12)"; g.beginPath(); g.arc(lx, ly, r, 0, 7); g.fill();
     g.fillStyle = "#ECE6D2"; g.beginPath(); g.arc(lx, ly, r, -Math.PI/2, Math.PI/2, !croit); g.ellipse(lx, ly, Math.abs(k)*r, r, 0, Math.PI/2, -Math.PI/2, (k < 0) !== croit); g.fill(); g.restore();
@@ -318,7 +330,7 @@ function dessinerTerrain(t, M, S, d, C){
 /* ---------- Cabanes et sommets, avec test de visibilité ---------- */
 let reperes = [], visibles = new Map(), dernierTest = 0;
 function preparerReperes(){
-  reperes = META.cabanes.map(c => { const [u, v] = versUV(c.lon, c.lat); return {type: "cabane", ...c, u, v, z: c.alt / 1000 * EXAG, ph: Math.random()*6.28}; })
+  reperes = DONNEES.cabanes.filter(c => c.lat != null).map(c => { const alt = c.alt || altitudeLL(c.lng, c.lat), [u, v] = versUV(c.lng, c.lat); return {type: "cabane", id: c.id, nom: c.nom, statut: c.statut, alt, u, v, z: alt / 1000 * EXAG, ph: Math.random()*6.28}; })
     .concat(META.sommets.map(s => { const [u, v] = versUV(s.lon, s.lat); return {type: "sommet", ...s, u, v, z: altitudeLL(s.lon, s.lat) / 1000 * EXAG}; }));
 }
 function voit(C, r){   // la ligne de vue caméra → repère passe-t-elle au-dessus du relief ?
@@ -371,46 +383,50 @@ function dessinerDessus(t, M, C){
 
 /* ---------- Défilement : glisser, molette, flèches, frise ---------- */
 let glisse = null;
+sur.addEventListener("click", () => { if (survol) entrer(survol.id); });
 sur.addEventListener("pointerdown", e => { glisse = {x: e.clientX, u: cam.cible}; cam.auto = false; sur.setPointerCapture(e.pointerId); });
 sur.addEventListener("pointerup", () => { glisse = null; cam.repos = performance.now(); });
 sur.addEventListener("pointermove", e => {
   if (glisse){ cam.cible = Math.max(U_MIN, Math.min(U_MAX, glisse.u + (e.clientX - glisse.x) * 70 / W)); cam.repos = performance.now(); }  // glisser vers la droite = aller vers l'est (à gauche)
   let best = null, dmin = 14; for (const r of reperes){ if (r.type !== "cabane" || r.x == null) continue; const dd = Math.hypot(r.x - e.clientX, r.y - e.clientY); if (dd < dmin){ dmin = dd; best = r; } }
   survol = best; sur.style.cursor = best ? "pointer" : glisse ? "grabbing" : "grab";
-  const b = document.getElementById("bulle");
-  if (best){ b.hidden = false; b.innerHTML = `<b>${best.nom}</b><span>${best.alt.toLocaleString("fr-FR")} m · ${best.statut === "faite" ? "testée" : "non testée"}</span>`; b.style.left = best.x + "px"; b.style.top = (best.y - 14) + "px"; } else b.hidden = true;
+  const b = document.getElementById("acBulle");
+  if (best){ b.hidden = false; b.innerHTML = `<b>${esc(best.nom)}</b><span>${Math.round(best.alt).toLocaleString("fr-FR")} m · ${best.statut === "faite" ? "testée" : "non testée"} · clique pour ouvrir</span>`; b.style.left = best.x + "px"; b.style.top = (best.y - 14) + "px"; } else b.hidden = true;
 });
-addEventListener("wheel", e => { cam.auto = false; cam.repos = performance.now(); cam.vitesse -= (e.deltaX || e.deltaY) * .012; }, {passive: true});
-addEventListener("keydown", e => { if (e.key === "ArrowLeft" || e.key === "ArrowRight"){ cam.auto = false; cam.repos = performance.now(); cam.cible = Math.max(U_MIN, Math.min(U_MAX, cam.cible + (e.key === "ArrowLeft" ? 12 : -12))); } });
+ACC.addEventListener("wheel", e => { cam.auto = false; cam.repos = performance.now(); cam.vitesse -= (e.deltaX || e.deltaY) * .012; }, {passive: true});
+ACC.addEventListener("keydown", e => { if (e.key === "Escape") return entrer(); if (e.key === "ArrowLeft" || e.key === "ArrowRight"){ cam.auto = false; cam.repos = performance.now(); cam.cible = Math.max(U_MIN, Math.min(U_MAX, cam.cible + (e.key === "ArrowLeft" ? 12 : -12))); } });
 
 const REGIONS = [[0,"Pays basque"],[95,"Béarn"],[138,"Bigorre"],[200,"Comminges"],[242,"Couserans"],[268,"Ariège"],[312,"Cerdagne et Capcir"],[350,"Canigou et Roussillon"]];
 function frise(){
-  const f = document.getElementById("frise"), c = f.querySelector("canvas"), x = c.getContext("2d"), w = c.clientWidth, h = c.clientHeight;
+  const f = document.getElementById("acFrise"), c = f.querySelector("canvas"), x = c.getContext("2d"), w = c.clientWidth, h = c.clientHeight;
   c.width = w * dpr; c.height = h * dpr; x.setTransform(dpr,0,0,dpr,0,0);
   x.clearRect(0, 0, w, h); x.beginPath(); x.moveTo(0, h);
   for (const [u, , a] of crete) x.lineTo((1 - u / Rp.L) * w, h - 2 - a / 3500 * (h - 6));
   x.lineTo(0, h); x.lineTo(w, h); x.closePath(); x.fillStyle = "rgba(35,57,45,.85)"; x.fill();
   const fen = f.querySelector(".fenetre"), demi = Math.tan((W < 720 ? 20 : 28) * rad / 2) * RECUL;   // ± 34 km ≈ ce qu'on voit au niveau des crêtes
   const maj = () => { fen.style.left = ((1 - (cam.u + demi) / Rp.L) * 100) + "%"; fen.style.width = (2 * demi / Rp.L * 100) + "%";
-    const r = REGIONS.filter(([u]) => cam.u >= u).pop(); document.getElementById("region").textContent = r ? r[1] : ""; };
+    const r = REGIONS.filter(([u]) => cam.u >= u).pop(); document.getElementById("acRegion").textContent = r ? r[1] : ""; };
   const viser = e => { const b = c.getBoundingClientRect(), k = (e.clientX - b.left) / b.width; cam.cible = Math.max(U_MIN, Math.min(U_MAX, (1 - k) * Rp.L)); cam.auto = false; cam.repos = performance.now(); };
   let tient = false; c.onpointerdown = e => { tient = true; c.setPointerCapture(e.pointerId); viser(e); }; c.onpointermove = e => { if (tient) viser(e); }; c.onpointerup = () => { tient = false; };
-  document.getElementById("versEst").onclick = () => { cam.auto = false; cam.repos = performance.now(); cam.cible = Math.min(U_MAX, cam.cible + 40); };
-  document.getElementById("versOuest").onclick = () => { cam.auto = false; cam.repos = performance.now(); cam.cible = Math.max(U_MIN, cam.cible - 40); };
-  const bp = document.getElementById("pause"); bp.onclick = () => { cam.pause = !cam.pause; cam.auto = !cam.pause; bp.setAttribute("aria-pressed", cam.pause); bp.setAttribute("aria-label", cam.pause ? "Reprendre le défilement" : "Mettre le défilement en pause"); bp.innerHTML = cam.pause ? "&#9654;" : "&#10074;&#10074;"; };
+  document.getElementById("acEst").onclick = () => { cam.auto = false; cam.repos = performance.now(); cam.cible = Math.min(U_MAX, cam.cible + 40); };
+  document.getElementById("acOuest").onclick = () => { cam.auto = false; cam.repos = performance.now(); cam.cible = Math.max(U_MIN, cam.cible - 40); };
+  const bp = document.getElementById("acPause"); bp.onclick = () => { cam.pause = !cam.pause; cam.auto = !cam.pause; bp.setAttribute("aria-pressed", cam.pause); bp.setAttribute("aria-label", cam.pause ? "Reprendre le défilement" : "Mettre le défilement en pause"); bp.innerHTML = cam.pause ? "&#9654;" : "&#10074;&#10074;"; };
   return maj;
 }
 
 /* ---------- Boucle ---------- */
-let prec = performance.now(), majFrise = null;
+let prec = performance.now(), majFrise = null, majHeure = 0;
 const etat = {};
+let plongee = 0, fini = false;
 function boucle(now){
+  if (fini) return;
   const t = now - t0, dt = Math.min(64, now - prec); prec = now;
   bougerCamera(dt);
   const d = reglage.date || new Date(), S = soleil(+d), M = palette(S.el, S.az < 180), C = camera(t);
   dessinerCiel(t, M, S, d, C); dessinerTerrain(t, M, S, d, C); dessinerDessus(t, M, C);
   if (majFrise) majFrise();
   etat.S = S; etat.d = d;
+  if (t - majHeure > 15000){ majHeure = t; afficherHeure(); }
   requestAnimationFrame(boucle);
 }
 
@@ -421,23 +437,57 @@ function texteHeure(){
   return {heure: hm(d), date: `${d.getDate()} ${MOIS[d.getMonth()]}`, moment, details: [suite].filter(Boolean), nuit: S.el < -6};
 }
 
-function demarrer(){
-  if (!gl){ document.body.classList.add("sans3d"); return; }
-  try { P1 = programme(VS_TERRAIN, FS_TERRAIN); P2 = programme(VS_ECRAN, FS_ECRAN); } catch(e){ console.error(e); document.body.classList.add("sans3d"); return; }
-  const img = new Image();
-  img.onload = () => {
-    hauteurs = lireAltitudes(img); crete = calculerCrete(); taille(); construireTerrain(); preparerReperes();
-    majFrise = frise(); setTimeout(mesurerTextes, 400); setTimeout(mesurerTextes, 3400); addEventListener("resize", () => setTimeout(() => { mesurerTextes(); majFrise = frise(); }, 60));
-    t0 = performance.now(); document.body.classList.add("pret"); requestAnimationFrame(boucle);
-  };
-  img.src = IMG;
+function afficherHeure(){
+  const x = texteHeure(); document.getElementById("acH").textContent = x.heure; document.getElementById("acM").textContent = x.moment;
+  document.getElementById("acD").textContent = [x.date, ...x.details].join(" · "); ACC.classList.toggle("nuit", x.nuit);
 }
+
+/* Entrer : plongée vers la crête regardée, puis la carte s'ouvre à cet endroit (ou la fiche de la cabane cliquée) */
+function entrer(cabaneId, page){
+  if (plongee || fini) return;
+  try { sessionStorage.setItem(CLE_VU, "1"); } catch(e){}
+  const [lng, lat] = crete ? versLL(cam.u, creteEn(cam.u)) : [0.15, 42.85];
+  dispatchEvent(new CustomEvent("accueil-entrer", {detail: {lat, lng, cabaneId: cabaneId || null, page: page || null}}));
+  plongee = performance.now(); ACC.classList.add("sortie");
+  setTimeout(() => ACC.classList.add("fondu"), reduit ? 0 : 750);
+  setTimeout(fermer, reduit ? 350 : 1500);
+}
+function fermer(){
+  if (fini) return;
+  fini = true; ACC.hidden = true; document.body.classList.remove("accueil-ouvert");
+  try { const p = gl.getExtension("WEBGL_lose_context"); if (p) p.loseContext(); } catch(e){}
+  dispatchEvent(new Event("accueil-ferme"));
+}
+
 window.Accueil = {
   heure: h => { if (h == null) reglage.date = null; else { const d = new Date(reglage.date || Date.now()); d.setHours(Math.floor(h), Math.round(h % 1 * 60), 0, 0); reglage.date = d; } },
   mois: m => { const d = new Date(reglage.date || Date.now()); d.setMonth(m); reglage.date = d; },
   aller: u => { cam.cible = cam.u = u; cam.auto = false; cam.pause = true; },
   rejouer: () => { t0 = performance.now(); },
   texteHeure,
+  entrer: () => entrer(),
+  ouvert: () => !fini,
 };
+
+function demarrer(){
+  try { P1 = programme(VS_TERRAIN, FS_TERRAIN); P2 = programme(VS_ECRAN, FS_ECRAN); } catch(e){ console.error(e); return; }
+  ACC.hidden = false; document.body.classList.add("accueil-ouvert"); taille(); afficherHeure();
+  document.getElementById("acEntrer").onclick = () => entrer();
+  document.getElementById("acCulture").onclick = () => entrer(null, "culture");
+  setTimeout(() => document.getElementById("acEntrer").focus({preventScroll: true}), 50);
+  fetch("relief/relief.json").then(r => r.json()).then(m => {
+    META = m; Rp = META.repere; KX = 111.32 * Math.cos(Rp.lat0); KY = 110.57; NX = META.largeur; NY = META.hauteur; det = Rp.e[0]*Rp.n[1] - Rp.e[1]*Rp.n[0];
+    const img = new Image();
+    img.onload = () => {
+      if (fini) return;
+      hauteurs = lireAltitudes(img); crete = calculerCrete(); taille(); construireTerrain(); preparerReperes();
+      majFrise = frise(); setTimeout(mesurerTextes, 400); setTimeout(mesurerTextes, 3400);
+      addEventListener("resize", () => setTimeout(() => { if (fini) return; taille(); mesurerTextes(); majFrise = frise(); }, 60));
+      t0 = performance.now(); ACC.classList.add("pret"); requestAnimationFrame(boucle);
+    };
+    img.onerror = fermer;
+    img.src = "relief/relief.png";
+  }).catch(fermer);
+}
 demarrer();
 })();

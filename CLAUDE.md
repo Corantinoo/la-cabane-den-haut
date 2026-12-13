@@ -26,6 +26,8 @@ Le site est **une seule page HTML autonome**, assemblée par `build.py` dans cet
 | `src/page.html` | la structure : menu (`#tabs`), en-tête, pages (`#pageCarte`, `#pageClassement`…), fenêtres modales |
 | `vendor/leaflet.js` | Leaflet 1.9.4. Ne pas modifier |
 | `src/js/app.js` | toute l'application (JS sans dépendance, dans une IIFE en mode strict) |
+| `src/js/accueil.js` | l'écran d'accueil du site public : les Pyrénées en 3D (WebGL 2), une fois par session, à l'arrivée sans ancre. « Entrer » envoie l'événement `accueil-entrer` à app.js |
+| `public/relief/` | altitudes SRTM de l'écran d'accueil (`relief.png`, 1 niveau = 15 m) et `relief.json`, produits par `tools/relief3d/exporter.py` à partir de la grille de la branche technique `donnees-relief` (jamais fusionnée) |
 | `src/js/culture.js` | les textes du coin culture, insérés dans app.js à la place de `/*@@CULTURE@@*/` |
 | `data/publie.json` | les cabanes publiées (produit par `tools/importer_publication.py`, ne pas éditer à la main) |
 | `data/site.json` | auteur, adresse de contact, formulaire, réseaux sociaux (modifiable) |

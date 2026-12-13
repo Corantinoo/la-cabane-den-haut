@@ -1,3 +1,23 @@
+<!-- Écran d'accueil (site public) : la chaîne en 3D, voir src/js/accueil.js -->
+<section id="accueil" hidden aria-label="Accueil : panorama des Pyrénées">
+  <canvas id="acCiel" class="ac-plein" aria-hidden="true"></canvas>
+  <canvas id="acTerrain" class="ac-plein" aria-hidden="true"></canvas>
+  <canvas id="acDessus" class="ac-plein" tabindex="-1" aria-label="Panorama des Pyrénées vu depuis la France : fais glisser pour longer la chaîne"></canvas>
+  <header class="ac-titre" data-evite>
+    <h1>les cabanes<br><i>d'en haut</i></h1>
+    <p>Les cabanes et refuges des Pyrénées qui valent la montée, de l'Atlantique à la Méditerranée.</p>
+  </header>
+  <div class="ac-heure" data-evite aria-hidden="true"><b id="acH"></b><span id="acM"></span><small id="acD"></small></div>
+  <div class="ac-entrer" data-evite><button class="ac-btn" id="acEntrer" type="button">Entrer sur la carte</button><button class="ac-btn clair" id="acCulture" type="button">Le coin culture</button></div>
+  <div class="ac-frise" id="acFrise" data-evite>
+    <button id="acEst" type="button" aria-label="Longer la chaîne vers la Méditerranée"><svg aria-hidden="true" viewBox="0 0 10 10"><path d="M7 1 2 5l5 4z"/></svg></button>
+    <div class="piste"><canvas aria-label="Position sur la chaîne : clique ou glisse pour t'y rendre"></canvas><div class="fenetre"></div></div>
+    <button id="acOuest" type="button" aria-label="Longer la chaîne vers l'Atlantique"><svg aria-hidden="true" viewBox="0 0 10 10"><path d="M3 1l5 4-5 4z"/></svg></button>
+    <button id="acPause" type="button" aria-pressed="false" aria-label="Mettre le défilement en pause">&#10074;&#10074;</button>
+    <div class="bas"><span>Méditerranée</span><span id="acRegion"></span><span>Atlantique</span></div>
+  </div>
+  <div id="acBulle" hidden></div>
+</section>
 <div class="app">
   <nav class="rail" id="tabs" aria-label="Navigation principale">
     <button class="rail-brand" type="button" data-page="carte" aria-label="les cabanes d'en haut, retour à la carte"><svg aria-hidden="true"><use href="#i-toit"/></svg><span>les cabanes<br>d'en haut</span><small class="beta partage-only">bêta</small></button>
