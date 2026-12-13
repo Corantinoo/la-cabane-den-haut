@@ -390,6 +390,7 @@ input[type=number]{font-variant-numeric:tabular-nums}
 .note-blk .nv > span:not(.stars){color:var(--muted)}
 .note-blk:not(.pot) .stars{color:var(--faite);font-size:16px}
 .note-blk p{margin:4px 0 10px;font-size:13.5px;color:var(--muted);line-height:1.45}
+.note-blk.approuvee{border-color:var(--or);box-shadow:inset 0 0 0 1px var(--or)}
 .note-blk.pot{border:1.5px dashed var(--or);background:var(--bg)}
 .note-blk.pot .nv b{color:var(--or)}
 .note-blk .stars.pot,.stars.pot{color:var(--or);letter-spacing:1px}
@@ -401,6 +402,11 @@ input[type=number]{font-variant-numeric:tabular-nums}
 .compte{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;padding:16px 20px;margin:14px 0}
 .compte p{margin:4px 0 0}
 .btn.danger{color:var(--rouge)}
+/* Modération */
+.mod{padding:14px 16px;margin:0 0 10px}
+.mod-h{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+.mod p{margin:6px 0}
+.part-compte{margin:0 0 12px}
 /* Pastilles de regroupement */
 .groupe{display:flex;align-items:center;justify-content:center;border-radius:50%;background:var(--forest);color:#fff;
   border:3px solid var(--bg);box-shadow:0 2px 8px rgba(0,0,0,.3);font:700 14px/1 var(--body);cursor:pointer}

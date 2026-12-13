@@ -184,6 +184,42 @@ async def main():
                 nv = await pg.evaluate("document.querySelector('[data-med=hiver] small').innerText")
                 ok(nv == "Niveau III", f"à la connexion, les médailles du compte rejoignent celles du navigateur ({nv})")
             await ctx.close()
+        print("Contributions en ligne et modération (serveur simulé)")
+        ctx = await b.new_context()
+        await bloquer_exterieur(ctx, base)
+        recus = []
+        async def api_mod(route):
+            u, req = route.request.url, route.request
+            if req.method == "POST":
+                recus.append((u.split("/api/")[1], req.post_data_json))
+                corps = {"ok": True}
+            elif u.endswith("/api/moi"):
+                corps = {"ouvert": True, "compte": {"pseudo": "Coco", "role": "moderation", "emailMasque": "co•••@example.com"}}
+            elif u.endswith("/api/publiees"):
+                corps = {"contributions": [{"id": "w1", "t": "avis", "cabId": "xl-lhurs", "pseudo": "Léa", "date": "2026-08", "note": 4, "reco": True, "texte": "Très belle nuit."}]}
+            elif u.endswith("/api/moderation"):
+                corps = {"attente": [{"id": 7, "t": "avis", "cabId": "xl-lhurs", "pseudo": "Max", "date": "2026-09", "note": 5, "texte": "Super.", "cree": 1765000000000}]}
+            else:
+                corps = {"carnet": None}
+            await route.fulfill(status=200, content_type="application/json", body=json.dumps(corps))
+        await ctx.route(base + "api/**", api_mod)
+        pg, errs = await ctx.new_page(), []
+        pg.on("pageerror", lambda e: errs.append(str(e)))
+        await pg.goto(base + "index.html#c=xl-lhurs")
+        await pg.wait_for_timeout(1500)
+        if await pg.is_visible("#modalBienvenue"):
+            await pg.click("[data-bv=ok]")
+        txt = await pg.evaluate("document.body.innerText")
+        ok("Léa" in txt and "2 avis" in txt, "un avis validé en ligne s'affiche sur la fiche et compte dans la note")
+        await pg.goto(base + "index.html#profil")
+        await pg.wait_for_timeout(900)
+        ok(await pg.is_visible("#modListe [data-mod='7']"), "la modératrice voit la contribution en attente dans Mon carnet")
+        await pg.click("#modListe [data-mod='7'] [data-dec=publier]")
+        await pg.wait_for_timeout(600)
+        ok(any(r[0] == "moderation/7" and r[1] == {"decision": "publier"} for r in recus), "« Publier » envoie la décision au serveur")
+        await pg.screenshot(path=str(CAPT / "bureau-moderation.png"), full_page=False)
+        ok(not errs, "aucune erreur JavaScript" + (f" : {errs[:3]}" if errs else ""))
+        await ctx.close()
         print("Carnet personnel vierge")
         ctx = await b.new_context()
         await bloquer_exterieur(ctx, base)

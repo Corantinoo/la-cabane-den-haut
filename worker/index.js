@@ -29,7 +29,21 @@ const SCHEMA = [
      compte_id INTEGER NOT NULL REFERENCES comptes(id) ON DELETE CASCADE,
      expire TEXT NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS sessions_compte ON sessions(compte_id)`,
+  `CREATE TABLE IF NOT EXISTS contributions (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     compte_id INTEGER REFERENCES comptes(id) ON DELETE SET NULL,
+     type TEXT NOT NULL,
+     cabane_id TEXT NOT NULL DEFAULT '',
+     pseudo TEXT NOT NULL,
+     contenu TEXT NOT NULL,
+     statut TEXT NOT NULL DEFAULT 'attente',
+     cree TEXT NOT NULL,
+     decide TEXT)`,
+  `CREATE INDEX IF NOT EXISTS contributions_statut ON contributions(statut)`,
 ];
+const TYPES_CONTRIB = ["avis", "sig", "corr", "prop", "culture"];
+const PUBLIABLES = ["avis", "sig"];     // les autres se traitent dans le carnet de Corantin
+const PAR_JOUR_MAX = 20;
 
 export default {
   async fetch(req, env) {
@@ -56,7 +70,7 @@ async function api(req, env, url) {
 
   if (p === "/api/moi" && req.method === "GET") {
     const c = await compteConnecte(req, env);
-    return json({ ouvert: true, compte: c ? publicDe(c) : null });
+    return json({ ouvert: true, compte: c ? publicDe(c, env) : null });
   }
   if (p === "/api/connexion/google" && req.method === "GET") return debutGoogle(url, env);
   if (p === "/api/connexion/google/retour" && req.method === "GET") return retourGoogle(req, url, env);
@@ -80,11 +94,51 @@ async function api(req, env, url) {
       return json({ ok: true });
     }
   }
+  /* Contributions : envoyées par un compte connecté, relues par Corantin avant toute publication */
+  if (p === "/api/contributions" && req.method === "POST") {
+    const c = await compteConnecte(req, env);
+    if (!c) return json({ erreur: "Connecte-toi pour envoyer directement." }, 401);
+    const texte = await req.text();
+    if (texte.length > 20_000) return json({ erreur: "Message trop long." }, 413);
+    let d; try { d = JSON.parse(texte); } catch { return json({ erreur: "Message illisible." }, 400); }
+    const x = nettoyerContrib(d);
+    if (!x) return json({ erreur: "Contribution incomplète." }, 400);
+    const hier = new Date(Date.now() - 864e5).toISOString();
+    const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM contributions WHERE compte_id = ? AND cree > ?").bind(c.id, hier).first();
+    if (n.n >= PAR_JOUR_MAX) return json({ erreur: "Tu as beaucoup contribué aujourd'hui : réessaie demain." }, 429);
+    await env.DB.prepare("INSERT INTO contributions (compte_id, type, cabane_id, pseudo, contenu, cree) VALUES (?, ?, ?, ?, ?, ?)")
+      .bind(c.id, x.t, x.cabId || "", x.pseudo, JSON.stringify(x), maintenant()).run();
+    return json({ ok: true });
+  }
+  if (p === "/api/publiees" && req.method === "GET") {
+    const r = await env.DB.prepare("SELECT id, type, contenu, decide FROM contributions WHERE statut = 'publiee' ORDER BY id").all();
+    const l = r.results.map(row => { const x = JSON.parse(row.contenu); return publiable(row.id, x); }).filter(Boolean);
+    return json({ contributions: l }, 200, { "Cache-Control": "public, max-age=60" });
+  }
+  if (p === "/api/moderation" && req.method === "GET") {
+    const c = await compteConnecte(req, env);
+    if (!estAdmin(c, env)) return json({ erreur: "Réservé à la modération." }, 403);
+    const r = await env.DB.prepare("SELECT id, type, cabane_id, pseudo, contenu, cree FROM contributions WHERE statut = 'attente' ORDER BY id").all();
+    return json({ attente: r.results.map(row => ({ id: row.id, cree: row.cree, ...JSON.parse(row.contenu) })) });
+  }
+  const mod = p.match(/^\/api\/moderation\/(\d+)$/);
+  if (mod && req.method === "POST") {
+    const c = await compteConnecte(req, env);
+    if (!estAdmin(c, env)) return json({ erreur: "Réservé à la modération." }, 403);
+    let d; try { d = await req.json(); } catch { d = {}; }
+    const row = await env.DB.prepare("SELECT type FROM contributions WHERE id = ? AND statut = 'attente'").bind(+mod[1]).first();
+    if (!row) return json({ erreur: "Déjà traitée ou introuvable." }, 404);
+    const statut = d.decision === "publier" ? (PUBLIABLES.includes(row.type) ? "publiee" : "traitee") : d.decision === "refuser" ? "refusee" : null;
+    if (!statut) return json({ erreur: "Décision inconnue." }, 400);
+    await env.DB.prepare("UPDATE contributions SET statut = ?, decide = ? WHERE id = ?").bind(statut, maintenant(), +mod[1]).run();
+    return json({ ok: true, statut });
+  }
   if (p === "/api/compte" && req.method === "DELETE") {
     const c = await compteConnecte(req, env);
     if (!c) return json({ erreur: "Connecte-toi d'abord." }, 401);
     await env.DB.batch([
       env.DB.prepare("DELETE FROM sessions WHERE compte_id = ?").bind(c.id),
+      env.DB.prepare("UPDATE contributions SET compte_id = NULL WHERE compte_id = ?").bind(c.id),   // les avis publiés restent, sous leur seul pseudo
       env.DB.prepare("DELETE FROM comptes WHERE id = ?").bind(c.id),
     ]);
     return json({ ok: true }, 200, { "Set-Cookie": cookie("", 0) });
@@ -171,7 +225,9 @@ async function compteConnecte(req, env) {
 }
 
 /* Ce que le site peut savoir du compte connecté : jamais l'e-mail en entier */
-const publicDe = c => ({ pseudo: c.pseudo, role: c.role, emailMasque: masquer(c.email) });
+const publicDe = (c, env) => ({ pseudo: c.pseudo, role: estAdmin(c, env) ? "moderation" : "randonneur", emailMasque: masquer(c.email) });
+/* La modération est réservée aux adresses listées dans la variable MODERATION (séparées par des virgules) */
+const estAdmin = (c, env) => !!c && String(env.MODERATION || "").toLowerCase().split(",").map(x => x.trim()).filter(Boolean).includes(String(c.email).toLowerCase());
 const masquer = e => { const [a, d] = String(e).split("@"); return (a.slice(0, 2) + "•••@" + (d || "")); };
 
 /* On ne garde du carnet envoyé que ce qu'on attend, avec des tailles bornées */
@@ -187,6 +243,28 @@ function nettoyerCarnet(d) {
   return { pseudo: s(d.pseudo, 40), titre: s(d.titre, 80), medailles, favoris, maj: maintenant() };
 }
 
+/* On ne garde d'une contribution que les champs attendus, bornés */
+function nettoyerContrib(d) {
+  const s = (v, n) => String(v ?? "").trim().slice(0, n);
+  const t = TYPES_CONTRIB.includes(d.t) ? d.t : null;
+  const pseudo = s(d.pseudo, 40);
+  if (!t || !pseudo) return null;
+  const x = { v: 1, t, pseudo, date: /^\d{4}-\d{2}(-\d{2})?$/.test(d.date || "") ? d.date : "", texte: s(d.texte, 4000), envoye: maintenant() };
+  if (["avis", "sig", "corr"].includes(t)) { x.cabId = s(d.cabId, 60).replace(/[^\w-]/g, ""); x.cab = s(d.cab, 120); if (!x.cabId && !x.cab) return null; }
+  if (t === "sig") { x.etat = s(d.etat, 40); x.pb = (Array.isArray(d.pb) ? d.pb : []).slice(0, 20).map(v => s(v, 60)); }
+  if (t === "avis") { x.note = Math.max(0, Math.min(5, Math.round(+d.note || 0))); x.reco = d.reco === true ? true : d.reco === false ? false : null; }
+  if (t === "corr") x.quoi = (Array.isArray(d.quoi) ? d.quoi : []).slice(0, 20).map(v => s(v, 60));
+  if (t === "prop") { const p = d.prop || {}; x.prop = { nom: s(p.nom, 120), massif: s(p.massif, 80), alt: +p.alt || null, lat: Number.isFinite(+p.lat) && p.lat !== null ? +p.lat : null, lng: Number.isFinite(+p.lng) && p.lng !== null ? +p.lng : null, lien: s(p.lien, 300), type: s(p.type, 40), equip: (Array.isArray(p.equip) ? p.equip : []).slice(0, 20).map(v => s(v, 60)), places: +p.places || null }; if (!x.prop.nom) return null; }
+  if (t === "culture") { const c = d.culture || {}; x.culture = { theme: s(c.theme, 40), titre: s(c.titre, 160), source: s(c.source, 300) }; if (!x.culture.titre) return null; }
+  if (t !== "sig" && !x.texte) return null;
+  return x;
+}
+/* Ce que le site public montre d'une contribution publiée : jamais le compte, seulement le pseudo */
+function publiable(id, x) {
+  if (x.t === "avis") return { id: "w" + id, t: "avis", cabId: x.cabId, pseudo: x.pseudo, date: (x.date || x.envoye).slice(0, 7), note: x.note || 0, reco: x.reco ?? null, texte: x.texte };
+  if (x.t === "sig") return { id: "w" + id, t: "sig", cabId: x.cabId, pseudo: x.pseudo, date: (x.date || x.envoye).slice(0, 7), etat: x.etat || "", pb: x.pb || [], texte: x.texte };
+  return null;
+}
 const jeton = req => lireCookie(req, COOKIE);
 function lireCookie(req, nom) {
   const m = (req.headers.get("Cookie") || "").match(new RegExp("(?:^|;\\s*)" + nom + "=([^;]*)"));
@@ -209,4 +287,4 @@ const page = msg => new Response(
    <body style="font:16px system-ui;max-width:32em;margin:3em auto;padding:0 1em"><p>${msg.replace(/</g, "&lt;")}</p><p><a href="/#profil">Retour au site</a></p>`,
   { status: 400, headers: { "Content-Type": "text/html; charset=utf-8" } });
 
-export { nettoyerCarnet, masquer };
+export { nettoyerCarnet, masquer, nettoyerContrib };

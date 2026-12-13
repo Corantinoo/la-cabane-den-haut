@@ -170,6 +170,14 @@ const couleur = c => c.statut === "afaire" ? "var(--afaire)" : (modeCouleur === 
 const badgeRess = c => ressenti(c) ? `<span class="ress" title="${P("Mon ressenti","Note")}">★ ${fr1(ressenti(c))}</span>` : "";
 const badgeCrit = c => score(c) ? `<span class="score" style="--c:${couleurScore(score(c))}" title="Note par critères">${fr1(score(c))}</span>` : "";
 const badgeScore = c => (badgeRess(c) + badgeCrit(c)) || `<span class="score vide">–</span>`;
+/* Notes d'une cabane : celle de Corantin (son ressenti) + les avis validés des randonneurs.
+   « Testée et approuvée » : au moins 3 avis notés, et pas plus d'un point et demi d'écart entre eux. */
+function notesCabane(c){
+  const l = (c.avisV || []).map(a => +a.note).filter(x => x > 0), r = ressenti(c), deCorantin = !!r && c.statut === "faite";
+  if (deCorantin) l.push(r);
+  const n = l.length, moy = n ? l.reduce((a, b) => a + b, 0) / n : 0;
+  return {n, moy, deCorantin, approuvee: n >= 3 && Math.max(...l) - Math.min(...l) <= 1.5};
+}
 function etoilesPot(n){ n = Math.round(n||0); return `<span class="stars pot" aria-label="environ ${n} sur 5">${"★".repeat(n)}<i>${"☆".repeat(5-n)}</i></span>`; }
 function etoiles(n){ n = Math.round(n||0); return `<span class="stars" aria-label="${n} sur 5">${"★".repeat(n)}<i>${"★".repeat(5-n)}</i></span>`; }
 function acces(c){ return [c.dist!=null?fmtKm(c.dist):"", c.dplus!=null?c.dplus+" m D+":"", c.duree||""].filter(Boolean).join(" · "); }
@@ -685,16 +693,21 @@ function rendreDetail(){
     : [r ? `<span class="ress" title="Mon ressenti">★ ${fr1(r)}</span>` : "", s ? `<span class="score" style="--c:${couleurScore(s)}" title="Note par critères">${fr1(s)}</span>` : ""].filter(Boolean).join(" ");
   /* Bloc note du site public : une estimation (potentiel, avant visite) ne ressemble jamais à une vraie note.
      Le nombre d'avis est toujours affiché ; pour l'instant, seule la note de Corantin existe. */
-  const blocNote = !modePartage ? "" : c.statut === "afaire"
+  const nc = notesCabane(c);
+  const piedNote = nc.n <= 1 && nc.deCorantin ? `Première note, celle de ${OUVREUR} après sa visite. Elle s'affinera avec les vôtres.`
+    : `Moyenne de ${nc.n} avis${nc.deCorantin ? `, celui de ${OUVREUR} compris` : ", tous de randonneurs"}.${nc.approuvee ? " Les avis concordent : cabane testée et approuvée." : ""}`;
+  const blocNote = !modePartage ? "" : nc.n
+    ? `<div class="note-blk${nc.approuvee ? " approuvee" : ""}"><div class="k">${nc.approuvee ? "Testée et approuvée · " : ""}Note · ${nc.n} avis</div><div class="nv"><b>${fr1(nc.moy)}</b><span>/ 5</span>${etoiles(nc.moy)}</div>
+         <p>${piedNote}</p>${c.statut === "afaire" && c.potentiel ? `<p class="hint">Potentiel estimé avant visite : ≈ ${fr1(c.potentiel)}.</p>` : ""}
+         <button class="btn soft sm" type="button" data-avis-note>Ajouter ma note</button></div>`
+    : c.statut === "afaire"
     ? (c.potentiel
       ? `<div class="note-blk pot"><div class="k">Potentiel estimé · avant visite</div><div class="nv"><b>≈ ${fr1(c.potentiel)}</b>${etoilesPot(c.potentiel)}</div>
          <p>Estimation de ${OUVREUR} d'après le cadre, l'accès et l'expérience. Ce n'est pas une note : personne ne l'a encore notée sur place.</p>
          <button class="btn soft sm" type="button" data-avis-note>J'y suis allé · donner la première note</button></div>`
       : `<div class="note-blk pot"><div class="k">Non testée</div><p>Personne ne l'a encore notée sur place. Tu y es allé ? Ta note sera la première.</p>
          <button class="btn soft sm" type="button" data-avis-note>Donner la première note</button></div>`)
-    : (note ? `<div class="note-blk"><div class="k">Note · 1 avis</div><div class="nv"><b>${fr1(note)}</b><span>/ 5</span>${etoiles(note)}</div>
-         <p>Première note, celle de ${OUVREUR} après sa visite. Elle s'affinera avec les vôtres.</p>
-         <button class="btn soft sm" type="button" data-avis-note>Ajouter ma note</button></div>` : "");
+    : "";
   const motBlk = (c.mot || (!modePartage && (note || hasCrit)) || (modePartage && hasCrit)) ? `<figure class="mot">
       ${c.mot ? `<blockquote>${esc(c.mot)}</blockquote>` : (modePartage ? "" : `<p class="hint">Pas encore de mot public. Écris-le dans « Modifier » : c'est lui qui s'affiche sur le site.</p>`)}
       <figcaption>${noteTxt}<span>${signature}${nbNuits(c) ? ` · ${nbNuits(c)} nuit${nbNuits(c)>1?"s":""} sur place` : ""}</span></figcaption>
@@ -1964,6 +1977,14 @@ async function envoyerPart(e){
   message += `\n\n— Code de lecture pour ${SITE.nom} (ne pas modifier) —\nLBT1:${btoa(unescape(encodeURIComponent(JSON.stringify(payload))))}:LBT`;
   const hist = () => ajouterHist({t: payload.t, sur, date: auj()});
   const ok = t => { $("#partOk").textContent = t; $("#partOk").hidden = false; $("#partOk").scrollIntoView({block:"nearest"}); };
+  if (compte.moi){   /* connecté : la contribution part directement, relue avant publication */
+    const b = $("#partEnvoyer"); b.disabled = true;
+    const r = await api("/api/contributions", {method:"POST", body: JSON.stringify(payload)}).catch(() => ({ok:false, d:{}}));
+    b.disabled = false;
+    if (!r.ok) return manque(r.d.erreur || "L'envoi a échoué. Vérifie ta connexion et réessaie.");
+    ok(`Merci ! Ta contribution est arrivée. Elle sera relue avant d'apparaître sur le site.${PART[m].photos ? " Les photos ne s'envoient pas encore en ligne : garde-les, ce sera bientôt possible." : ""}`); hist();
+    $("#formPart").reset(); propPos = null; $("#x-pseudo").value = pseudo; rendrePart(); $("#partOk").hidden = false; return;
+  }
   if (SITE.formulaire){
     const b = $("#partEnvoyer"); b.disabled = true;
     try {
@@ -2188,8 +2209,27 @@ async function chargerCompte(){
     const r = await api("/api/moi");
     compte = {ouvert: !!r.d.ouvert, moi: r.d.compte || null, pret: true};
     if (compte.moi) await fusionnerCarnet();
+    if (compte.ouvert && modePartage) integrerPubliees((await api("/api/publiees")).d.contributions || []);
   } catch(e){ compte = {ouvert:false, moi:null, pret:true}; }
+  const pc = $("#partCompte");
+  if (pc){ pc.hidden = !compte.ouvert;
+    pc.innerHTML = compte.moi ? `Connecté : ta contribution part directement, signée du pseudo que tu indiques.`
+      : `<button class="linkbtn" type="button" data-page="profil">Connecte-toi</button> pour envoyer en un clic. Sinon, ta messagerie s'ouvre avec le message prêt.`; }
   if (!$("#pageProfil").hidden) rendreProfil();
+}
+/* Avis et signalements validés en ligne : ils rejoignent les fiches, comme ceux que Corantin publie depuis son carnet */
+function integrerPubliees(l){
+  let n = 0;
+  for (const x of l){
+    const cab = cabanes.find(c => c.id === x.cabId); if (!cab) continue;
+    if (x.t === "avis" && !cab.avisV.some(a => a.id === x.id)){ cab.avisV.push({id:x.id, pseudo:x.pseudo, date:x.date, note:+x.note || 0, reco:x.reco ?? null, texte:x.texte || ""}); n++; }
+    if (x.t === "sig" && !cab.sigV.some(a => a.id === x.id)){
+      cab.sigV.push({id:x.id, pseudo:x.pseudo, date:x.date, etat:x.etat || "", pb:x.pb || [], texte:x.texte || ""}); n++;
+      const dEtat = etatConstate(cab);
+      if (x.etat && ETAT_VERS_FICHE[x.etat] && (!dEtat || x.date + "-15" >= dEtat)) cab.etat = ETAT_VERS_FICHE[x.etat];
+    }
+  }
+  if (n) rendre();
 }
 /* Au moment de la connexion : on réunit le carnet de ce navigateur et celui du compte, sans rien perdre */
 async function fusionnerCarnet(){
@@ -2222,7 +2262,45 @@ function blocCompte(){
       <p class="hint">Ton carnet est enregistré en ligne et dans ce navigateur.</p></div>
       <div class="envoi"><button class="btn ghost" type="button" id="cpDeco">Se déconnecter</button><button class="btn ghost danger" type="button" id="cpSuppr">Supprimer mon compte</button></div></section>`;
 }
+const TYPES_MOD = {avis:"Avis", sig:"Signalement", corr:"Correction", prop:"Proposition de cabane", culture:"Texte pour le coin culture"};
+async function chargerModeration(){
+  const z = $("#modListe"); if (!z) return;
+  const r = await api("/api/moderation").catch(() => ({ok:false, d:{}}));
+  if (!r.ok){ z.innerHTML = `<p class="hint">${esc(r.d.erreur || "Impossible de charger la file de modération.")}</p>`; return; }
+  const l = r.d.attente || [];
+  $("#modN").textContent = l.length ? `(${l.length})` : "";
+  z.innerHTML = !l.length ? `<p class="hint">Rien à relire pour l'instant.</p>` : l.map(x => {
+    const cab = cabanes.find(c => c.id === x.cabId), nomCab = cab ? cab.nom : (x.cab || "");
+    const details = [x.note ? `Note : ${x.note} / 5` : "", x.reco === true ? "Recommande" : x.reco === false ? "Ne recommande pas" : "", x.etat ? `État : ${x.etat}` : "",
+      (x.pb || []).length ? `Remarqué : ${x.pb.join(", ")}` : "", (x.quoi || []).length ? `À corriger : ${x.quoi.join(", ")}` : "",
+      x.prop ? `${x.prop.nom}${x.prop.massif ? " · " + x.prop.massif : ""}${x.prop.alt ? " · " + x.prop.alt + " m" : ""}` : "",
+      x.culture ? `« ${x.culture.titre} »${x.culture.source ? " · source : " + x.culture.source : ""}` : "", x.date ? `Passage : ${x.date}` : ""].filter(Boolean).join(" · ");
+    const direct = ["avis", "sig"].includes(x.t);
+    return `<article class="mod carte-box" data-mod="${x.id}"><div class="mod-h"><b>${esc(TYPES_MOD[x.t] || x.t)}</b>${nomCab ? ` · ${esc(nomCab)}` : ""}<span class="hint">par ${esc(x.pseudo)}, ${new Date(x.cree).toLocaleDateString("fr-FR")}</span></div>
+      ${details ? `<p class="hint">${esc(details)}</p>` : ""}${x.texte ? `<p>${esc(x.texte)}</p>` : ""}
+      <div class="envoi">${direct ? `<button class="btn primary" type="button" data-dec="publier">Publier</button>`
+        : `<button class="btn ghost" type="button" data-code>Copier le code pour mon carnet</button><button class="btn primary" type="button" data-dec="publier">Marquer comme traitée</button>`}
+        <button class="btn ghost danger" type="button" data-dec="refuser">Refuser</button></div></article>`;
+  }).join("");
+  z.querySelectorAll("[data-mod]").forEach(el => {
+    const x = l.find(y => String(y.id) === el.dataset.mod);
+    el.querySelectorAll("[data-dec]").forEach(b => b.onclick = async () => {
+      b.disabled = true;
+      const r2 = await api(`/api/moderation/${x.id}`, {method:"POST", body: JSON.stringify({decision: b.dataset.dec})}).catch(() => ({ok:false}));
+      if (!r2.ok){ b.disabled = false; return toast("La décision n'a pas été enregistrée. Réessaie."); }
+      toast(b.dataset.dec === "refuser" ? "Contribution refusée" : ["avis", "sig"].includes(x.t) ? "Publiée sur le site" : "Marquée comme traitée");
+      if (b.dataset.dec === "publier") integrerPubliees([{...x, id: "w" + x.id, date: (x.date || x.envoye || "").slice(0, 7)}]);
+      chargerModeration();
+    });
+    const c = el.querySelector("[data-code]");
+    if (c) c.onclick = async () => {   /* le même code que par e-mail : à coller dans « À relire » de ton carnet */
+      const code = `LBT1:${btoa(unescape(encodeURIComponent(JSON.stringify(x))))}:LBT`;
+      toast(await copier(code) ? "Code copié : colle-le dans « À relire » de ton carnet" : "Copie impossible", 4500);
+    };
+  });
+}
 function brancherCompte(){
+  if ($("#modListe")) chargerModeration();
   const d = $("#cpDeco"), s = $("#cpSuppr");
   if (d) d.onclick = async () => { await api("/api/deconnexion", {method:"POST", body:"{}"}).catch(() => {}); compte.moi = null; rendreProfil(); toast("Déconnecté. Ton carnet reste dans ce navigateur."); };
   if (s) s.onclick = async () => {
@@ -2254,6 +2332,7 @@ function rendreProfil(){
       </dl>
     </section>
     ${blocCompte()}
+    ${compte.moi && compte.moi.role === "moderation" ? `<section class="prof-sec"><h2>À modérer <span id="modN"></span></h2><p class="hint">Rien n'apparaît sur le site sans ta validation. Les avis et signalements publiés ici s'affichent tout de suite ; propositions, corrections et textes se traitent dans ton carnet, avec leur code.</p><div id="modListe"><p class="hint">Chargement…</p></div></section>` : ""}
     <div class="ph"><div><h2 style="font-size:32px">Mes médailles</h2><p class="med-intro">Des souvenirs, pas des exploits. On monte de niveau en répétant, jamais en prenant plus de risques. La montagne comporte des risques : chacun reste seul juge de ses choix.</p></div></div>
     <section class="rang carte-box">
       <div><span class="kicker">Ton rang</span><b class="rang-nom">${rg.r >= 0 ? esc(RANGS[rg.r].nom) : "Pas encore de rang"}</b></div>
