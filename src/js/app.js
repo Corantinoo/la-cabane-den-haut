@@ -3,7 +3,7 @@
 /* ================= À COMPLÉTER AVANT PUBLICATION =================
    Ces informations s'affichent dans la page « À propos ». */
 const SITE = {
-  nom: "Le Bon Toit",
+  nom: "les cabanes d'en haut",
   auteur: "",                 // ton prénom ou pseudo (facultatif)
   contact: "",                // ton adresse e-mail : c'est là qu'arrivent les propositions et signalements
   formulaire: "",             // facultatif : adresse d'envoi d'un service de formulaire (ex. https://formspree.io/f/xxxx)
@@ -272,24 +272,18 @@ function sauver(){
 /* ================= Carte ================= */
 const ign = (layer, fmt) => `https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=${layer}&STYLE=normal&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}&FORMAT=${fmt}`;
 const OSM = "© contributeurs OpenStreetMap";
+/* Cinq fonds suffisent. Par défaut : OpenTopoMap, sobre, avec le relief, des deux côtés de la frontière */
+const FOND_DEF = "Topo · OpenTopoMap";
 const fonds = {
+  "Topo · OpenTopoMap": L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", {maxZoom:17, attribution:OSM+", SRTM · © OpenTopoMap (CC-BY-SA)"}),
+  "Plan IGN (France)": L.tileLayer(ign("GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2","image/png"), {maxZoom:19, attribution:"© IGN Géoplateforme"}),
+  "Topo Espagne · IGN España": L.tileLayer("https://www.ign.es/wmts/mapa-raster?layer=MTN&style=default&tilematrixset=GoogleMapsCompatible&Service=WMTS&Request=GetTile&Version=1.0.0&Format=image/jpeg&TileMatrix={z}&TileCol={x}&TileRow={y}", {maxZoom:18, attribution:"© IGN España"}),
   "Rando · OSM + sentiers": L.layerGroup([
     L.tileLayer("https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png", {maxZoom:20, attribution:OSM+" · tuiles OSM France"}),
     L.tileLayer("https://tile.waymarkedtrails.org/hiking/{z}/{x}/{y}.png", {maxZoom:18, opacity:.9, attribution:"sentiers © Waymarked Trails"})
   ]),
-  "Topo · OpenTopoMap": L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", {maxZoom:17, attribution:OSM+", SRTM · © OpenTopoMap (CC-BY-SA)"}),
-  "Topo · IGN Espagne (MTN)": L.tileLayer("https://www.ign.es/wmts/mapa-raster?layer=MTN&style=default&tilematrixset=GoogleMapsCompatible&Service=WMTS&Request=GetTile&Version=1.0.0&Format=image/jpeg&TileMatrix={z}&TileCol={x}&TileRow={y}", {maxZoom:18, attribution:"© IGN España"}),
-  "Plan IGN": L.tileLayer(ign("GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2","image/png"), {maxZoom:19, attribution:"© IGN Géoplateforme"}),
-  "OpenStreetMap": L.tileLayer("https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png", {maxZoom:20, attribution:OSM+" · tuiles OSM France"}),
-  "CyclOSM (sentiers, pistes)": L.tileLayer("https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png", {maxZoom:20, attribution:OSM+" · CyclOSM"}),
-  "OSM Humanitaire": L.tileLayer("https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png", {maxZoom:20, attribution:OSM+" · HOT"}),
   "Photo aérienne IGN": L.tileLayer(ign("ORTHOIMAGERY.ORTHOPHOTOS","image/jpeg"), {maxZoom:19, attribution:"© IGN Géoplateforme"})
 };
-/* Le serveur officiel d'OpenStreetMap refuse les pages ouvertes depuis un fichier : on ne le propose qu'une fois le carnet en ligne */
-if (location.protocol === "https:") fonds["OpenStreetMap (officiel) + sentiers"] = L.layerGroup([
-  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom:19, attribution:OSM}),
-  L.tileLayer("https://tile.waymarkedtrails.org/hiking/{z}/{x}/{y}.png", {maxZoom:18, opacity:.9, attribution:"sentiers © Waymarked Trails"})
-]);
 const calques = {
   "Sentiers de rando balisés": L.tileLayer("https://tile.waymarkedtrails.org/hiking/{z}/{x}/{y}.png", {maxZoom:18, opacity:.85, attribution:"© Waymarked Trails"}),
   "Pentes > 30° (IGN)": L.tileLayer(ign("GEOGRAPHICALGRIDSYSTEMS.SLOPES.MOUNTAIN","image/png"), {maxZoom:17, opacity:.55, attribution:"© IGN"})
@@ -298,8 +292,8 @@ let vue = null; try { vue = JSON.parse(lsGet(KEY_VUE)); if (!vue || !isFinite(vu
 const map = L.map("map", {zoomControl:false}).setView(vue ? [vue.lat, vue.lng] : [42.85, 0.15], vue ? vue.z : 9);
 L.control.zoom({position:"topright"}).addTo(map);
 L.control.scale({imperial:false, position:"bottomright"}).addTo(map);
-if (!lsGet("carnet-cabanes-fond-rando")){ lsSet(KEY_FOND, "Rando · OSM + sentiers"); lsSet("carnet-cabanes-fond-rando", "1"); }  /* nouvelle carte rando affichée une première fois */
-const fondNom = fonds[lsGet(KEY_FOND)] ? lsGet(KEY_FOND) : "Rando · OSM + sentiers";
+if (!lsGet("cdh-fond-topo")){ lsSet(KEY_FOND, FOND_DEF); lsSet("cdh-fond-topo", "1"); }  /* nouveau fond sobre affiché une première fois */
+const fondNom = fonds[lsGet(KEY_FOND)] ? lsGet(KEY_FOND) : FOND_DEF;
 fonds[fondNom].addTo(map);
 let calquesOn = []; try { calquesOn = JSON.parse(lsGet(KEY_CALQUES)) || []; } catch(e){}
 calquesOn.forEach(n => calques[n] && calques[n].addTo(map));
@@ -321,34 +315,28 @@ map.addControl(new Legende());
 function majLegende(){
   document.querySelectorAll(".legende [data-c]").forEach(b => b.classList.toggle("on", b.dataset.c === modeCouleur));
   const it = $("#lgItems"); if (!it) return;
+  const ico = (t, creux, coul) => `<span class="pin lg-pin${creux?" creux":""}">${pinSvg.replace("<svg", `<svg style="--c:${coul}" aria-hidden="true"`)}</span>`;
   it.innerHTML = (modeCouleur === "statut"
-    ? `<div><i style="background:var(--faite)"></i>${P("Faite (déjà visitée)","Testée")}</div>`
-    : `<div><span class="lg-grad"></span> Note 1 → 5</div><div><i style="background:var(--n0)"></i>${P("Faite, pas notée","Testée, pas notée")}</div>`)
-    + `<div><i style="background:var(--afaire)"></i>${P("À faire","Non testée")}</div><div><span class="coeur" style="width:11px;text-align:center">♥</span>Coup de cœur${P(""," de " + OUVREUR)}</div>`
+    ? `<div>${ico("", false, "var(--faite)")}${P("Faite (déjà visitée)","Testée")}</div>`
+    : `<div><span class="lg-grad"></span> Note 1 → 5</div><div>${ico("", false, "var(--n0)")}${P("Faite, pas notée","Testée, pas notée")}</div>`)
+    + `<div>${ico("", true, "var(--afaire)")}${P("À faire","Non testée")}</div><div><span class="coeur" style="width:11px;text-align:center">♥</span>Coup de cœur${P(""," de " + OUVREUR)}</div>`
     + (typeof riOn !== "undefined" && riOn ? `<div><i style="background:#fff;box-shadow:inset 0 0 0 2px #56604F"></i>Autres abris (refuges.info), non vérifiés</div>` : "");
 }
 
 const pinSvg = `<svg viewBox="0 0 32 40"><path class="p" d="M16 38.5S3.5 24.5 3.5 15.5a12.5 12.5 0 1 1 25 0c0 9-12.5 23-12.5 23z"/><path class="h" d="M9.5 17.5 16 11l6.5 6.5V22h-13z"/><circle class="cc" cx="26" cy="5.5" r="4.5"/></svg>`;
-function icone(c, sel){
-  return L.divIcon({className:"pin"+(c.coeur?" coeur":"")+(sel?" sel":""),
-    html:pinSvg.replace("<svg", `<svg style="--c:${couleur(c)}"`), iconSize:[30,38], iconAnchor:[15,37], popupAnchor:[0,-34]});
+/* Repère : la maison. Pleine = testée (couleur selon le statut ou la note), claire bordée de couleur = non testée.
+   En zoomant (14 et plus), la note s'affiche à côté des cabanes testées. Le type de cabane reste dans la fiche et les filtres. */
+const ZOOM_NOTES = 14;
+function icone(c, sel, z){
+  const creux = c.statut === "afaire", n = !creux && (z ?? map.getZoom()) >= ZOOM_NOTES ? noteAff(c) : 0;
+  return L.divIcon({className:"pin"+(creux?" creux":"")+(c.coeur?" coeur":"")+(sel?" sel":""), iconSize:[30,38], iconAnchor:[15,37],
+    html:pinSvg.replace("<svg", `<svg style="--c:${couleur(c)}"`) + (n ? `<span class="pin-note">${fr1(n)}</span>` : "")});
 }
 const iconeTmp = L.divIcon({className:"pin tmp", html:pinSvg, iconSize:[30,38], iconAnchor:[15,37]});
 const iconeDepart = L.divIcon({className:"flag", html:`<svg viewBox="0 0 28 34"><path d="M5 33V3" stroke="#1c2924" stroke-width="2.5" stroke-linecap="round"/><path d="M6 3h17l-4 6 4 6H6z" fill="#2c7a4b" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/></svg>`, iconSize:[28,34], iconAnchor:[5,33]});
 const calque = L.layerGroup().addTo(map);
 const traceLayer = L.layerGroup().addTo(map);
 const marqueurs = new Map();
-
-function popupHtml(c){
-  const ph = idsPhotos(c)[0], p = ph ? photosDB.get(ph) : null;
-  return `<div class="pop">${p?`<img class="pop-img" src="${p.thumb}" alt="">`:""}<h4>${c.coeur?'<span class="coeur">♥</span> ':""}${esc(c.nom)}</h4>
-    <div class="sub">${esc(c.type)}${c.alt!=null?" · "+fmtAlt(c.alt):""}${c.massif?" · "+esc(c.massif):""}</div>
-    <div class="line">${tagStatut(c)}${c.statut==="afaire" ? (c.envie?etoiles(c.envie):"") : badgeScore(c)}</div>
-    ${acces(c) ? `<div class="sub" style="margin:6px 0 0">${esc(acces(c))}</div>` : ""}
-    <div class="line" style="margin-top:6px">${feats(c)}</div>
-    <div class="act"><button class="btn primary" type="button" data-voir="${esc(c.id)}">Voir la fiche</button>
-    ${c.statut==="afaire" && !modePartage ? `<button class="btn ghost" type="button" data-fait="${esc(c.id)}">J'y suis allé</button>` : ""}</div></div>`;
-}
 
 /* ================= Filtres ================= */
 const DEF_FILTRE = {q:"", statut:"tous", types:[], ressMin:0, noteMin:0, envieMin:0, coeur:false, nuit:false, photos:false, favoris:false, altMin:null, altMax:null, distMax:null, dplusMax:null,
@@ -486,14 +474,8 @@ let selId = null, edition = null, tmpMarker = null, placement = false, vueCouran
 
 function rendre(){
   const l = filtrees();
-  calque.clearLayers(); marqueurs.clear();
-  l.forEach(c => {
-    if (c.lat==null || c.lng==null || (edition && edition.id===c.id)) return;
-    const m = L.marker([c.lat, c.lng], {icon:icone(c, c.id===selId), title:c.nom, riseOnHover:true, zIndexOffset:c.id===selId?500:0})
-      .bindPopup(popupHtml(c), {maxWidth:300});
-    m.on("click", () => { selId = c.id; majSelection(); });
-    m.addTo(calque); marqueurs.set(c.id, m);
-  });
+  pointsCarte = l.filter(c => c.lat!=null && c.lng!=null && !(edition && edition.id===c.id));
+  dessinerReperes();
   const n = l.length, tot = cabanes.length;
   $("#count").textContent = (n===tot ? `${n} cabane${n>1?"s":""}` : `${n} sur ${tot}`);
   $("#handleTxt").textContent = `${modePartage ? "Les cabanes" : "Mes cabanes"} · ${n}${n!==tot?" / "+tot:""}`;
@@ -515,9 +497,38 @@ function rendre(){
   if (!$("#pageClassement").hidden) rendreClassement();
   rendreBandeau();
 }
+/* Regroupement au dézoom : les repères trop proches (moins de 38 px) forment une pastille chiffrée.
+   Un clic sur la pastille zoome dessus. À partir du zoom 12, chaque cabane a son repère. La cabane ouverte reste toujours visible. */
+let pointsCarte = [];
+const ZOOM_DETAIL = 12, RAYON_GROUPE = 38;
+function dessinerReperes(){
+  calque.clearLayers(); marqueurs.clear();
+  const z = map.getZoom(), groupes = [];
+  for (const c of pointsCarte){
+    const pt = map.project([c.lat, c.lng], z);
+    const g = (z < ZOOM_DETAIL && c.id !== selId) ? groupes.find(g => !g.seul && g.pt.distanceTo(pt) < RAYON_GROUPE) : null;
+    if (g){ g.cs.push(c); g.pt = g.pt.multiplyBy(g.cs.length - 1).add(pt).divideBy(g.cs.length); }
+    else groupes.push({cs:[c], pt, seul: c.id === selId});
+  }
+  for (const g of groupes){
+    if (g.cs.length === 1){
+      const c = g.cs[0];
+      const m = L.marker([c.lat, c.lng], {icon:icone(c, c.id===selId, z), title:c.nom, alt:c.nom, riseOnHover:true, zIndexOffset:c.id===selId?500:0});
+      m.on("click", () => ouvrirDetail(c.id, false));
+      m.addTo(calque); marqueurs.set(c.id, m);
+    } else {
+      const n = g.cs.length, b = L.latLngBounds(g.cs.map(c => [c.lat, c.lng])), d = Math.round(30 + Math.min(n, 15) * 1.3);
+      const m = L.marker(map.unproject(g.pt, z), {title:`${n} cabanes : zoomer`, alt:`${n} cabanes`, zIndexOffset:200,
+        icon:L.divIcon({className:"groupe", iconSize:[d,d], iconAnchor:[d/2,d/2], html:`<span>${n}</span>`})});
+      m.on("click", () => map.fitBounds(b, {padding:[70,70], maxZoom:Math.max(z + 2, ZOOM_DETAIL)}));
+      m.addTo(calque);
+    }
+  }
+}
+map.on("zoomend", dessinerReperes);
 function majSelection(){
   document.querySelectorAll(".card").forEach(el => el.classList.toggle("sel", el.dataset.id === selId));
-  marqueurs.forEach((m, id) => { const c = cabanes.find(x=>x.id===id); if (c){ m.setIcon(icone(c, id===selId)); m.setZIndexOffset(id===selId?500:0); } });
+  dessinerReperes();
   majTrace();
 }
 function centrer(c, ouvrir=true){
@@ -528,7 +539,7 @@ function centrer(c, ouvrir=true){
     const pt = map.project(cible, z).add([0, map.getSize().y * 0.3]); cible = map.unproject(pt, z);
   }
   map.flyTo(cible, z, {duration:.6});
-  if (ouvrir) setTimeout(() => marqueurs.get(c.id)?.openPopup(), 650);
+  if (ouvrir) setTimeout(() => { if (vueCourante !== "detail" || selId !== c.id) ouvrirDetail(c.id, false); }, 650);
 }
 function majTrace(){
   traceLayer.clearLayers();
@@ -1717,7 +1728,7 @@ $("#expGpx").addEventListener("click", () => {
   }).join("\n");
   const trks = cabanes.filter(c=>c.trace && c.trace.length > 1).map(c =>
     `  <trk><name>${esc("Accès " + c.nom)}</name><trkseg>${c.trace.map(p => `<trkpt lat="${p[0]}" lon="${p[1]}">${p[2]!=null?`<ele>${p[2]}</ele>`:""}</trkpt>`).join("")}</trkseg></trk>`).join("\n");
-  telecharger(`${modePartage?"le-bon-toit":"carnet-cabanes"}-${auj()}.gpx`, `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Le Bon Toit" xmlns="http://www.topografix.com/GPX/1/1">\n${wpts}\n${trks}\n</gpx>\n`, "application/gpx+xml");
+  telecharger(`${modePartage?"cabanes-d-en-haut":"carnet-cabanes"}-${auj()}.gpx`, `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Le Bon Toit" xmlns="http://www.topografix.com/GPX/1/1">\n${wpts}\n${trks}\n</gpx>\n`, "application/gpx+xml");
   $("#menuData").open = false; toast("Fichier GPX téléchargé");
 });
 async function fusionner(liste, photos, lirePhoto){
@@ -2180,7 +2191,7 @@ function rendreProfil(){
   $("#pfImport").onchange = async e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return;
     try { const d = JSON.parse(await f.text()); if (!d.profil) throw 0; profil = {pseudo:"", titre:"", medailles:{}, ...d.profil}; historique = d.historique || []; favoris = new Set(d.favoris || []);
       sauverProfil(); lsSet(KEY_HIST, JSON.stringify(historique)); sauverFavoris(); rendreProfil(); toast("Profil restauré"); }
-    catch(_){ toast("Ce fichier n'est pas un profil Le Bon Toit"); } };
+    catch(_){ toast("Ce fichier n'est pas un profil des cabanes d'en haut"); } };
 }
 $("#profilCorps").addEventListener("click", e => {
   const m = e.target.closest("[data-med]"); if (m){ medSel = m.dataset.med; rendreProfil(); return; }
