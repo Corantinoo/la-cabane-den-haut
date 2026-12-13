@@ -21,7 +21,7 @@ function faussesD1() {
 }
 
 const ORIGINE = "https://cabanes.test";
-const env = { DB: faussesD1(), GOOGLE_CLIENT_ID: "client-test", GOOGLE_CLIENT_SECRET: "secret-test", ASSETS: { fetch: () => new Response("page") } };
+const env = { DB: faussesD1(), GOOGLE_CLIENT_ID: "client-test", GOOGLE_CLIENT_SECRET: "secret-test", MODERATION: "Corantin@Example.com", ASSETS: { fetch: () => new Response("page") } };
 const b64 = o => Buffer.from(JSON.stringify(o)).toString("base64url");
 globalThis.fetch = async (url) => {
   if (String(url).startsWith("https://oauth2.googleapis.com/token"))
@@ -53,6 +53,28 @@ ok(r.status === 302 && r.headers.get("Location") === "/#profil" && session.lengt
 d = await (await req("/api/moi", { headers: { Cookie: session } })).json();
 ok(d.compte && d.compte.emailMasque === "co•••@example.com" && !JSON.stringify(d).includes("corantin@"), "le site ne reçoit jamais l'e-mail en entier");
 
+/* Contributions et modération */
+const poste = (corps, cookie, origine = ORIGINE) => req("/api/contributions", { method: "POST", body: JSON.stringify(corps), headers: { Cookie: cookie, Origin: origine } });
+r = await req("/api/contributions", { method: "POST", body: "{}", headers: { Origin: ORIGINE } });
+ok(r.status === 401, "envoyer une contribution demande d'être connecté");
+r = await poste({ t: "avis", pseudo: "Coco", cabId: "xl-packe", note: 9, texte: "Super nuit", reco: true, champ_inconnu: "x" }, session);
+ok(r.ok, "un avis s'envoie");
+r = await poste({ t: "avis", pseudo: "Coco", cabId: "xl-packe" }, session);
+ok(r.status === 400, "un avis sans texte est refusé");
+d = await (await req("/api/publiees")).json();
+ok(d.contributions.length === 0, "rien n'est public avant la modération");
+d = await (await req("/api/moi", { headers: { Cookie: session } })).json();
+ok(d.compte.role === "moderation", "l'adresse listée dans MODERATION a le rôle de modération");
+d = await (await req("/api/moderation", { headers: { Cookie: session } })).json();
+ok(d.attente.length === 1 && d.attente[0].note === 5 && !("champ_inconnu" in d.attente[0]), "la modération voit l'avis, nettoyé (note bornée à 5)");
+const idAvis = d.attente[0].id;
+r = await req(`/api/moderation/${idAvis}`, { method: "POST", body: JSON.stringify({ decision: "publier" }), headers: { Cookie: session, Origin: ORIGINE } });
+ok((await r.json()).statut === "publiee", "publier un avis le rend public");
+d = await (await req("/api/publiees")).json();
+ok(d.contributions.length === 1 && d.contributions[0].cabId === "xl-packe" && d.contributions[0].pseudo === "Coco" && !JSON.stringify(d).includes("compte"), "l'avis public ne montre que le pseudo, jamais le compte");
+r = await req(`/api/moderation/${idAvis}`, { method: "POST", body: JSON.stringify({ decision: "refuser" }), headers: { Cookie: session, Origin: ORIGINE } });
+ok(r.status === 404, "une contribution déjà traitée ne se traite pas deux fois");
+
 const carnet = { pseudo: "Coco", titre: "Amoureux des cabanes", medailles: { hiver: { niv: 2, date: "2026-01" }, "<x>": { niv: 3 } }, favoris: ["xl-packe"], intrus: "à jeter" };
 r = await req("/api/carnet", { method: "PUT", body: JSON.stringify(carnet), headers: { Cookie: session } });
 ok(r.status === 403, "une modification sans Origin du site est refusée");
@@ -77,5 +99,14 @@ ok(d.pseudo === "Coco", "en se reconnectant, on retrouve son carnet");
 r = await req("/api/compte", { method: "DELETE", headers: { Cookie: s2, Origin: ORIGINE } });
 const reste = await env.DB.prepare("SELECT COUNT(*) AS n FROM comptes").first();
 ok(r.ok && reste.n === 0, "supprimer son compte efface tout côté serveur");
+
+/* un randonneur ordinaire n'accède pas à la modération */
+globalThis.fetch = async (url) => new Response(JSON.stringify({ id_token: `${b64({})}.${b64({ iss: "accounts.google.com", aud: "client-test", sub: "999", email: "ami@example.com", email_verified: true })}.sig` }));
+r = await req("/api/connexion/google"); const e3 = new URL(r.headers.get("Location")).searchParams.get("state"), c3 = cookieDe(r);
+r = await req(`/api/connexion/google/retour?state=${e3}&code=x`, { headers: { Cookie: c3 } });
+const s3 = r.headers.getSetCookie().find(c => c.startsWith("cdh_session=")).split(";")[0];
+ok((await req("/api/moderation", { headers: { Cookie: s3 } })).status === 403, "un randonneur ordinaire n'a pas accès à la modération");
+let n20 = 0; for (let i = 0; i < 21; i++) if ((await poste({ t: "sig", pseudo: "Ami", cabId: "xl-packe", etat: "Bon" }, s3)).ok) n20++;
+ok(n20 === 20, `au-delà de 20 contributions par jour, on attend le lendemain (${n20} acceptées)`);
 
 if (echecs) { console.log(`\n${echecs} vérification(s) en échec.`); process.exit(1); }
