@@ -12,8 +12,8 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "run_worker_first": ["/api/*"]
-  }
-  // Base des comptes : à ajouter quand elle existe (son identifiant se lit dans le tableau de bord, D1) :
-  // ,"d1_databases": [{ "binding": "DB", "database_name": "cabanes-comptes", "database_id": "…" }]
+  },
+  // Base des comptes (tableau de bord Cloudflare > D1 > cabanes-comptes)
+  "d1_databases": [{ "binding": "DB", "database_name": "cabanes-comptes", "database_id": "f5ca3cd1-7e30-4c4a-9cd6-5b1c155f7582" }]
   // Identifiants Google : à saisir comme « secrets » dans le tableau de bord (GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET).
 }
