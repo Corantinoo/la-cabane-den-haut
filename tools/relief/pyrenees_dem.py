@@ -135,7 +135,7 @@ def main():
         u, v = R.uv(lon, lat)
         sommets.append({"nom": nom, "u": round(float(u), 2), "v": round(float(v), 2), "alt": ref, "srtm": round(h)})
     cab = []
-    pub = Path(str(ICI.parent.parent / "data/publie.json"))
+    pub = Path("/home/claude/le-bon-toit/data/publie.json")
     if pub.exists():
         for c in json.loads(pub.read_text())["cabanes"]:
             if c.get("lat") is None: continue

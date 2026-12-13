@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>les cabanes d'en haut · écran d'accueil (prototype 3D)</title>
+<style>
+/*@@POLICES@@*/
+:root{--forest:#23392D;--or:#B5751F;--bg:#F4EDDF}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#1B302D;font-family:"Nunito Sans",system-ui,sans-serif;color:var(--forest)}
+canvas.plein{position:fixed;inset:0;width:100%;height:100%;display:block}
+#dessus{touch-action:pan-y;cursor:grab}
+.titre{position:fixed;left:clamp(24px,6vw,96px);top:clamp(64px,10vh,110px);max-width:560px;pointer-events:none}
+.titre h1{margin:0;font:600 clamp(38px,5vw,72px)/.95 Fraunces,Georgia,serif;letter-spacing:-.02em;opacity:0;transform:translateY(14px);animation:monte 1.2s .9s cubic-bezier(.2,.7,.2,1) forwards}
+.titre h1 i{font-style:italic;font-weight:400;color:var(--or)}
+.titre p{margin:14px 0 0;max-width:36ch;font-size:clamp(15px,1.35vw,17px);line-height:1.45;opacity:0;animation:monte 1s 1.5s forwards}
+.entrer{position:fixed;left:clamp(24px,6vw,96px);top:calc(clamp(64px,10vh,110px) + clamp(38px,5vw,72px)*1.9 + 100px);display:flex;flex-wrap:wrap;gap:10px;opacity:0;animation:monte 1s 2.6s forwards}
+.btn{font:800 15px "Nunito Sans",sans-serif;border:0;border-radius:99px;padding:14px 24px;cursor:pointer;background:var(--forest);color:#F4EDDF;box-shadow:0 6px 24px rgba(0,0,0,.22)}
+.btn.clair{background:rgba(244,237,223,.92);color:var(--forest)}
+.btn:focus-visible,.frise button:focus-visible{outline:3px solid var(--or);outline-offset:3px}
+.heure{position:fixed;right:clamp(20px,4vw,56px);top:clamp(64px,10vh,110px);text-align:right;pointer-events:none;opacity:0;animation:monte 1s 1.8s forwards}
+.heure b{display:block;font:italic 400 clamp(34px,4vw,54px)/1 Fraunces,serif;letter-spacing:-.01em}
+.heure span{display:block;margin-top:6px;font:italic 400 17px Fraunces,serif}
+.heure small{display:block;margin-top:4px;font:700 11px "Nunito Sans";letter-spacing:.12em;text-transform:uppercase;opacity:.75}
+.nuit .titre,.nuit .heure{color:#F4EDDF}
+/* Frise : toute la chaîne en miniature, la fenêtre montre ce qu'on regarde */
+.frise{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);width:min(560px,calc(100vw - 24px));display:grid;grid-template-columns:auto 1fr auto auto;gap:6px 8px;align-items:center;
+  background:rgba(244,237,223,.9);border-radius:16px;padding:8px 10px;box-shadow:0 6px 24px rgba(0,0,0,.2);opacity:0;animation:monteF 1s 3.2s forwards;backdrop-filter:blur(6px)}
+.frise .piste{position:relative;height:34px}
+.frise canvas{position:absolute;inset:0;width:100%;height:100%;cursor:pointer;touch-action:none}
+.frise .fenetre{position:absolute;top:-2px;bottom:-2px;border:2px solid var(--or);border-radius:6px;background:rgba(181,117,31,.12);pointer-events:none}
+.frise button{width:34px;height:34px;border-radius:50%;border:0;background:var(--forest);color:#F4EDDF;font:800 13px "Nunito Sans";cursor:pointer;display:grid;place-items:center}
+.frise .bas{grid-column:1/-1;display:flex;justify-content:space-between;font:700 10.5px "Nunito Sans";letter-spacing:.12em;text-transform:uppercase;color:rgba(35,57,45,.75)}
+.frise #region{font:italic 400 14px Fraunces,serif;letter-spacing:0;text-transform:none;color:var(--forest)}
+#bulle{position:fixed;transform:translate(-50%,-100%);background:var(--forest);color:#F4EDDF;padding:6px 10px;border-radius:10px;font-size:13px;pointer-events:none;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+#bulle b{display:block;font:600 14px Fraunces,serif}#bulle span{opacity:.8;font-size:12px}
+@keyframes monte{to{opacity:1;transform:none}}
+.frise{transform:translateX(-50%)}
+@keyframes monteF{to{opacity:1}}
+/* Panneau d'aperçu (pour choisir, pas sur le site) */
+.panneau{position:fixed;top:12px;left:50%;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:4px;z-index:5;background:rgba(244,237,223,.9);border-radius:16px;padding:5px;box-shadow:0 4px 16px rgba(0,0,0,.18);max-width:calc(100vw - 16px)}
+.panneau button{font:700 12px "Nunito Sans";border:0;border-radius:99px;padding:6px 10px;background:transparent;color:var(--forest);cursor:pointer}
+.panneau button[aria-pressed=true]{background:var(--forest);color:#F4EDDF}
+.panneau .sep{width:1px;background:rgba(35,57,45,.2);margin:2px}
+.sans3d #terrain,.sans3d #dessus,.sans3d .frise{display:none}
+@media (max-width:719px){
+  .titre{left:0;right:0;top:64px;text-align:center;max-width:none;padding:0 20px}.titre p{margin-left:auto;margin-right:auto}
+  .heure{left:0;right:0;top:238px;text-align:center}.heure b{display:inline;font-size:28px}.heure span{display:inline;margin-left:8px;font-size:15px}
+  .entrer{left:0;right:0;top:auto;bottom:112px;justify-content:center}
+  .frise{bottom:12px}.panneau{top:auto;bottom:176px;flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start}
+}
+</style>
+</head>
+<body>
+<canvas id="ciel" class="plein" aria-hidden="true"></canvas>
+<canvas id="terrain" class="plein" aria-hidden="true"></canvas>
+<canvas id="dessus" class="plein" aria-label="Panorama des Pyrénées : fais glisser pour longer la chaîne"></canvas>
+<div class="panneau" role="toolbar" aria-label="Aperçu (pour comparer, pas sur le site)">
+  <button data-h="now" aria-pressed="true">Maintenant</button><button data-h="7.6">Aube</button><button data-h="13">Jour</button><button data-h="17.1">Couchant</button><button data-h="23">Nuit</button>
+  <span class="sep"></span><button data-m="0">Janv.</button><button data-m="4">Mai</button><button data-m="7">Août</button><button data-m="10">Nov.</button>
+</div>
+<header class="titre" data-evite>
+  <h1>les cabanes<br><i>d'en haut</i></h1>
+  <p>Les cabanes et refuges des Pyrénées qui valent la montée, de l'Atlantique à la Méditerranée.</p>
+</header>
+<div class="heure" data-evite><b id="hH"></b><span id="hM"></span><small id="hD"></small></div>
+<div class="entrer" data-evite><button class="btn" id="go">Entrer sur la carte</button><button class="btn clair" type="button">Le coin culture</button></div>
+<div class="frise" id="frise" data-evite>
+  <button id="versEst" type="button" aria-label="Aller vers la Méditerranée">&#9664;</button>
+  <div class="piste"><canvas aria-label="Position sur la chaîne : clique ou glisse pour t'y rendre"></canvas><div class="fenetre"></div></div>
+  <button id="versOuest" type="button" aria-label="Aller vers l'Atlantique">&#9654;</button>
+  <button id="pause" type="button" aria-pressed="false" aria-label="Mettre le défilement en pause">&#10074;&#10074;</button>
+  <div class="bas"><span>Méditerranée</span><span id="region"></span><span>Atlantique</span></div>
+</div>
+<div id="bulle" hidden></div>
+<script>window.RELIEF_META = /*@@META@@*/; window.RELIEF_IMG = "/*@@IMG@@*/";</script>
+<script>/*@@JS@@*/</script>
+<script>
+const $$ = s => document.querySelectorAll(s);
+function maj(){ const x = Accueil.texteHeure(); hH.textContent = x.heure; hM.textContent = x.moment; hD.textContent = [x.date, ...x.details].join(" · "); document.body.classList.toggle("nuit", x.nuit); }
+$$("[data-h]").forEach(b => b.onclick = () => { Accueil.heure(b.dataset.h === "now" ? null : +b.dataset.h); $$("[data-h]").forEach(x => x.setAttribute("aria-pressed", x === b)); maj(); });
+$$("[data-m]").forEach(b => b.onclick = () => { Accueil.mois(+b.dataset.m); $$("[data-m]").forEach(x => x.setAttribute("aria-pressed", x === b)); maj(); });
+setTimeout(maj, 30); setInterval(maj, 20000);
+</script>
+</body>
+</html>
