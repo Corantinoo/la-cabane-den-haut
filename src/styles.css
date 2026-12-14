@@ -783,6 +783,9 @@ body.accueil-ouvert{overflow:hidden}
 #accueil .ac-heure span{display:block;margin-top:6px;font:italic 400 17px "Fraunces",serif}
 #accueil .ac-heure small{display:block;margin-top:4px;font:700 11px "Nunito Sans",sans-serif;letter-spacing:.12em;text-transform:uppercase;opacity:.75}
 #accueil.nuit .ac-titre,#accueil.nuit .ac-heure{color:#F4EDDF}
+#accueil .ac-moments{display:inline-flex;gap:2px;margin-top:12px;padding:3px;border-radius:99px;background:rgba(244,237,223,.72);pointer-events:auto;box-shadow:0 3px 12px rgba(0,0,0,.12)}
+#accueil .ac-moments button{border:0;background:transparent;color:var(--forest);font:700 12px "Nunito Sans",sans-serif;padding:6px 10px;border-radius:99px;cursor:pointer}
+#accueil .ac-moments button[aria-pressed=true]{background:var(--forest);color:#F4EDDF}
 #accueil .ac-frise{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);width:min(560px,calc(100% - 24px));display:grid;grid-template-columns:auto 1fr auto auto;gap:6px 8px;align-items:center;
   background:rgba(244,237,223,.92);border-radius:16px;padding:8px 10px;box-shadow:0 6px 24px rgba(0,0,0,.2);opacity:0;animation:acParait 1s 3s forwards}
 #accueil .ac-frise .piste{position:relative;height:34px}
@@ -802,6 +805,7 @@ body.accueil-ouvert{overflow:hidden}
   #accueil .ac-titre p{margin-left:auto;margin-right:auto}
   #accueil .ac-heure{left:0;right:0;top:226px;text-align:center}
   #accueil .ac-heure b{display:inline;font-size:28px}#accueil .ac-heure span{display:inline;margin-left:8px;font-size:15px}
+  #accueil .ac-moments{margin-top:8px}#accueil .ac-moments button{padding:6px 8px;font-size:11.5px}
   #accueil .ac-entrer{left:0;right:0;top:auto;bottom:104px;justify-content:center}
   #accueil .ac-frise{bottom:12px}
 }
