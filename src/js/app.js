@@ -2270,6 +2270,7 @@ async function chargerCompte(){
     compte = {ouvert: !!r.d.ouvert, photos: !!r.d.photos, moi: r.d.compte || null, pret: true};
     if (compte.moi) await fusionnerCarnet();
     if (compte.ouvert && modePartage) integrerPubliees((await api("/api/publiees")).d.contributions || []);
+    if (compte.moi && compte.moi.role === "moderation") api("/api/moderation").then(r => badgeModeration(r.ok ? (r.d.attente || []).length : 0)).catch(() => {});
   } catch(e){ compte = {ouvert:false, moi:null, pret:true}; }
   const pc = $("#partCompte");
   if (pc){ pc.hidden = !compte.ouvert;
@@ -2280,6 +2281,9 @@ async function chargerCompte(){
 /* Avis et signalements validés en ligne : ils rejoignent les fiches, comme ceux que Corantin publie depuis son carnet */
 function integrerPubliees(l){
   let n = 0;
+  // on repart de la liste du serveur : un avis corrigé, retiré ou dont les photos ont changé est à jour
+  for (const cab of cabanes){ const a = cab.avisV.length, b = cab.sigV.length;
+    cab.avisV = cab.avisV.filter(x => !/^w\d+$/.test(x.id)); cab.sigV = cab.sigV.filter(x => !/^w\d+$/.test(x.id)); n += a - cab.avisV.length + b - cab.sigV.length; }
   for (const x of l){
     const cab = cabanes.find(c => c.id === x.cabId); if (!cab) continue;
     if (x.t === "avis" && !cab.avisV.some(a => a.id === x.id)){ cab.avisV.push({id:x.id, pseudo:x.pseudo, date:x.date, note:+x.note || 0, reco:x.reco ?? null, texte:x.texte || "", enLigne: x.photos || []}); n++; }
@@ -2322,13 +2326,95 @@ function blocCompte(){
       <p class="hint">Ton carnet est enregistré en ligne et dans ce navigateur.</p></div>
       <div class="envoi"><button class="btn ghost" type="button" id="cpDeco">Se déconnecter</button><button class="btn ghost danger" type="button" id="cpSuppr">Supprimer mon compte</button></div></section>`;
 }
+/* ================= Administration (réservée aux adresses MODERATION) ================= */
+let adOnglet = "attente";
+function badgeModeration(n){
+  const nav = document.querySelector('#tabs [data-page="profil"]'); if (!nav) return;
+  let b = nav.querySelector(".badge-mod"); if (!n){ if (b) b.remove(); return; }
+  if (!b){ b = document.createElement("span"); b.className = "badge-mod"; nav.appendChild(b); }
+  b.textContent = n; b.setAttribute("aria-label", `${n} à modérer`);
+}
+const dateFr = d => d ? new Date(d).toLocaleDateString("fr-FR") : "";
+async function chargerAdmin(onglet){
+  const z = $("#adCorps"); if (!z) return;
+  if (onglet === "sauvegarde"){
+    z.innerHTML = `<p>Tout ce qui est en ligne (avis, signalements, propositions, membres et leurs carnets) dans un fichier, à garder chez toi.
+      Les photos restent dans le stockage Cloudflare : le fichier donne leurs noms.</p>
+      <p class="hint">Le fichier contient les adresses e-mail des membres : garde-le pour toi.</p>
+      <a class="btn primary" href="/api/admin/sauvegarde" download>Télécharger la sauvegarde</a>`;
+    return;
+  }
+  if (onglet === "membres"){
+    const r = await api("/api/admin/comptes").catch(() => ({ok:false, d:{}}));
+    if (!r.ok){ z.innerHTML = `<p class="hint">${esc(r.d.erreur || "Impossible de charger les membres.")}</p>`; return; }
+    const l = r.d.comptes || [];
+    z.innerHTML = `<p class="hint">${l.length} membre${l.length > 1 ? "s" : ""}. Un membre bloqué est déconnecté et ne peut plus rien envoyer ; ses avis déjà publiés restent (retire-les dans « Publiés » si besoin).</p>
+      <div class="ad-membres">${l.map(c => `<div class="ad-membre${c.role === "bloque" ? " bloque" : ""}" data-cpt="${c.id}">
+        <div><b>${esc(c.pseudo || "sans pseudo")}</b> <span class="hint">${esc(c.emailMasque)}</span>${c.role === "moderation" ? ` <span class="tag">administration</span>` : c.role === "bloque" ? ` <span class="tag alerte">bloqué</span>` : ""}
+          <div class="hint">Inscrit le ${dateFr(c.cree)} · vu le ${dateFr(c.vu)} · ${c.contributions} contribution${c.contributions > 1 ? "s" : ""}, ${c.publiees} publiée${c.publiees > 1 ? "s" : ""}</div></div>
+        ${c.role === "moderation" ? "" : `<button class="btn ghost sm${c.role === "bloque" ? "" : " danger"}" type="button" data-bloque="${c.role === "bloque" ? 0 : 1}">${c.role === "bloque" ? "Débloquer" : "Bloquer"}</button>`}</div>`).join("")}</div>`;
+    z.querySelectorAll("[data-bloque]").forEach(b => b.onclick = async () => {
+      const id = b.closest("[data-cpt]").dataset.cpt, bloque = b.dataset.bloque === "1";
+      const r2 = await api(`/api/admin/comptes/${id}`, {method: "POST", body: JSON.stringify({bloque})}).catch(() => ({ok:false, d:{}}));
+      toast(r2.ok ? (bloque ? "Membre bloqué" : "Membre débloqué") : (r2.d.erreur || "Action impossible"));
+      chargerAdmin("membres");
+    });
+    return;
+  }
+  // Publiés, ou retirés et refusés
+  const statuts = onglet === "retires" ? ["retiree", "refusee", "traitee"] : ["publiee"];
+  const lots = await Promise.all(statuts.map(st => api(`/api/admin/contributions?statut=${st}`).catch(() => ({ok:false, d:{}}))));
+  if (lots.some(r => !r.ok)){ z.innerHTML = `<p class="hint">Impossible de charger la liste.</p>`; return; }
+  const l = lots.flatMap(r => r.d.contributions || []).sort((a, b) => b.id - a.id);
+  const ETIQ = {publiee: "en ligne", retiree: "retiré du site", refusee: "refusé", traitee: "traité dans le carnet"};
+  z.innerHTML = `<div class="f"><input type="search" id="adFiltre" placeholder="Filtrer : cabane, pseudo, mot…" aria-label="Filtrer la liste"></div>
+    ${!l.length ? `<p class="hint">${onglet === "retires" ? "Rien de retiré ni de refusé." : "Rien de publié pour l'instant."}</p>` : ""}
+    <div id="adListe">${l.map(x => {
+      const cab = cabanes.find(c => c.id === x.cabId), nomCab = cab ? cab.nom : (x.cab || (x.prop && x.prop.nom) || "");
+      const ph = (x.photos || []);
+      return `<article class="mod carte-box" data-adc="${x.id}" data-cherche="${esc((nomCab + " " + x.pseudo + " " + (x.texte || "")).toLowerCase())}">
+        <div class="mod-h"><b>${esc(TYPES_MOD[x.t] || x.t)}</b>${nomCab ? ` · ${esc(nomCab)}` : ""}<span class="hint">envoyé le ${dateFr(x.cree)} · ${esc(ETIQ[x.statut] || x.statut)}${x.corrige ? " · corrigé" : ""}</span></div>
+        <div class="ad-champs">
+          <div class="f"><label>Pseudo</label><input data-champ="pseudo" value="${esc(x.pseudo)}" maxlength="40"></div>
+          ${x.t === "avis" ? `<div class="f"><label>Note</label><select data-champ="note">${[0,1,2,3,4,5].map(n => `<option value="${n}"${+x.note === n ? " selected" : ""}>${n ? n + " / 5" : "sans note"}</option>`).join("")}</select></div>` : ""}
+          ${x.t === "sig" ? `<div class="f"><label>État</label><select data-champ="etat">${["", "Bon", "Moyen", "Dégradé"].map(v => `<option${x.etat === v ? " selected" : ""}>${v}</option>`).join("")}</select></div>` : ""}
+        </div>
+        <div class="f"><label>Texte</label><textarea data-champ="texte" rows="3">${esc(x.texte || "")}</textarea></div>
+        ${ph.length ? `<div class="galerie">${ph.map(k => `<span class="ad-ph"><a class="vig" href="/api/photo/${esc(k)}" target="_blank" rel="noopener"><img src="/api/photo/${esc(k)}" alt="Photo" loading="lazy"></a><button class="linkbtn danger" type="button" data-sansph="${esc(k)}">Retirer la photo</button></span>`).join("")}</div>` : ""}
+        <div class="envoi">
+          <button class="btn primary" type="button" data-adact="enregistrer">Enregistrer</button>
+          ${x.statut === "publiee" ? `<button class="btn ghost" type="button" data-adact="retiree">Retirer du site</button>` : ["avis", "sig"].includes(x.t) ? `<button class="btn ghost" type="button" data-adact="publiee">Remettre en ligne</button>` : ""}
+          <button class="btn ghost danger" type="button" data-adact="supprimer">Supprimer définitivement</button>
+        </div></article>`; }).join("")}</div>`;
+  $("#adFiltre").oninput = e => { const q = e.target.value.trim().toLowerCase(); z.querySelectorAll("[data-adc]").forEach(a => a.hidden = q && !a.dataset.cherche.includes(q)); };
+  z.querySelectorAll("[data-adc]").forEach(el => {
+    const id = el.dataset.adc, val = k => { const f = el.querySelector(`[data-champ="${k}"]`); return f ? f.value : undefined; };
+    const envoyer = async corps => { const r2 = await api(`/api/admin/contributions/${id}`, {method: "POST", body: JSON.stringify(corps)}).catch(() => ({ok:false, d:{}})); if (!r2.ok) toast(r2.d.erreur || "L'action n'a pas été enregistrée."); return r2.ok; };
+    el.querySelectorAll("[data-sansph]").forEach(b => b.onclick = async () => { if (await envoyer({action: "modifier", supprimerPhoto: b.dataset.sansph})){ toast("Photo retirée et effacée"); rafraichirPubliees(); chargerAdmin(onglet); } });
+    el.querySelectorAll("[data-adact]").forEach(b => b.onclick = async () => {
+      const a = b.dataset.adact;
+      if (a === "enregistrer"){ if (await envoyer({action: "modifier", pseudo: val("pseudo"), texte: val("texte"), note: val("note"), etat: val("etat")})){ toast("Modifications enregistrées"); rafraichirPubliees(); } return; }
+      if (a === "supprimer"){
+        if (b.dataset.sur !== "1"){ b.dataset.sur = "1"; b.textContent = "Sûr ? Cliquer encore pour supprimer"; setTimeout(() => { b.dataset.sur = ""; b.textContent = "Supprimer définitivement"; }, 4000); return; }
+        const r2 = await api(`/api/admin/contributions/${id}`, {method: "DELETE"}).catch(() => ({ok:false, d:{}}));
+        toast(r2.ok ? "Supprimé, photos comprises" : "Suppression impossible"); rafraichirPubliees(); return chargerAdmin(onglet);
+      }
+      if (await envoyer({action: "statut", statut: a})){ toast(a === "retiree" ? "Retiré du site (gardé ici)" : "Remis en ligne"); rafraichirPubliees(); chargerAdmin(onglet); }
+    });
+  });
+}
 const TYPES_MOD = {avis:"Avis", sig:"Signalement", corr:"Correction", prop:"Proposition de cabane", culture:"Texte pour le coin culture"};
+/* Relire les avis publiés sans le cache (après une décision de l'administration) */
+async function rafraichirPubliees(){
+  const r = await fetch("/api/publiees", {cache: "no-store", credentials: "same-origin"}).then(x => x.json()).catch(() => null);
+  if (r && Array.isArray(r.contributions)) integrerPubliees(r.contributions);
+}
 async function chargerModeration(){
   const z = $("#modListe"); if (!z) return;
   const r = await api("/api/moderation").catch(() => ({ok:false, d:{}}));
   if (!r.ok){ z.innerHTML = `<p class="hint">${esc(r.d.erreur || "Impossible de charger la file de modération.")}</p>`; return; }
   const l = r.d.attente || [];
-  $("#modN").textContent = l.length ? `(${l.length})` : "";
+  $("#modN").textContent = l.length ? `(${l.length})` : ""; badgeModeration(l.length);
   z.innerHTML = !l.length ? `<p class="hint">Rien à relire pour l'instant.</p>` : l.map(x => {
     const cab = cabanes.find(c => c.id === x.cabId), nomCab = cab ? cab.nom : (x.cab || "");
     const details = [x.note ? `Note : ${x.note} / 5` : "", x.reco === true ? "Recommande" : x.reco === false ? "Ne recommande pas" : "", x.etat ? `État : ${x.etat}` : "",
@@ -2350,7 +2436,7 @@ async function chargerModeration(){
       const r2 = await api(`/api/moderation/${x.id}`, {method:"POST", body: JSON.stringify({decision: b.dataset.dec})}).catch(() => ({ok:false}));
       if (!r2.ok){ b.disabled = false; return toast("La décision n'a pas été enregistrée. Réessaie."); }
       toast(b.dataset.dec === "refuser" ? "Contribution refusée" : ["avis", "sig"].includes(x.t) ? "Publiée sur le site" : "Marquée comme traitée");
-      if (b.dataset.dec === "publier") integrerPubliees([{...x, id: "w" + x.id, date: (x.date || x.envoye || "").slice(0, 7)}]);
+      if (b.dataset.dec === "publier") rafraichirPubliees();   // relu depuis le serveur : les photos ont leur adresse publique
       chargerModeration();
     });
     const c = el.querySelector("[data-code]");
@@ -2362,6 +2448,10 @@ async function chargerModeration(){
 }
 function brancherCompte(){
   if ($("#modListe")) chargerModeration();
+  if ($("#adTabs")){
+    $("#adTabs").onclick = e => { const b = e.target.closest("[data-ad]"); if (!b) return; adOnglet = b.dataset.ad; rendreProfil(); };
+    if (adOnglet !== "attente") chargerAdmin(adOnglet);
+  }
   const d = $("#cpDeco"), s = $("#cpSuppr");
   if (d) d.onclick = async () => { await api("/api/deconnexion", {method:"POST", body:"{}"}).catch(() => {}); compte.moi = null; rendreProfil(); toast("Déconnecté. Ton carnet reste dans ce navigateur."); };
   if (s) s.onclick = async () => {
@@ -2393,7 +2483,15 @@ function rendreProfil(){
       </dl>
     </section>
     ${blocCompte()}
-    ${compte.moi && compte.moi.role === "moderation" ? `<section class="prof-sec"><h2>À modérer <span id="modN"></span></h2><p class="hint">Rien n'apparaît sur le site sans ta validation. Les avis et signalements publiés ici s'affichent tout de suite ; propositions, corrections et textes se traitent dans ton carnet, avec leur code.</p><div id="modListe"><p class="hint">Chargement…</p></div></section>` : ""}
+    ${compte.moi && compte.moi.role === "moderation" ? `<section class="prof-sec admin" id="administration"><h2>Administration</h2>
+      <div class="tabs2" role="tablist" aria-label="Administration" id="adTabs">
+        <button type="button" role="tab" data-ad="attente" aria-selected="${adOnglet === "attente"}">À modérer <span id="modN"></span></button>
+        <button type="button" role="tab" data-ad="publiee" aria-selected="${adOnglet === "publiee"}">Publiés</button>
+        <button type="button" role="tab" data-ad="retires" aria-selected="${adOnglet === "retires"}">Retirés et refusés</button>
+        <button type="button" role="tab" data-ad="membres" aria-selected="${adOnglet === "membres"}">Membres</button>
+        <button type="button" role="tab" data-ad="sauvegarde" aria-selected="${adOnglet === "sauvegarde"}">Sauvegarde</button>
+      </div>
+      <div id="adCorps" role="tabpanel">${adOnglet === "attente" ? `<p class="hint">Rien n'apparaît sur le site sans ta validation. Les avis et signalements publiés ici s'affichent tout de suite ; propositions, corrections et textes se traitent dans ton carnet, avec leur code.</p><div id="modListe"><p class="hint">Chargement…</p></div>` : `<p class="hint">Chargement…</p>`}</div></section>` : ""}
     <div class="ph"><div><h2 style="font-size:32px">Mes médailles</h2><p class="med-intro">Des souvenirs, pas des exploits. On monte de niveau en répétant, jamais en prenant plus de risques. La montagne comporte des risques : chacun reste seul juge de ses choix.</p></div></div>
     <section class="rang carte-box">
       <div><span class="kicker">Ton rang</span><b class="rang-nom">${rg.r >= 0 ? esc(RANGS[rg.r].nom) : "Pas encore de rang"}</b></div>

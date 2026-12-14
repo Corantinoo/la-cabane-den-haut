@@ -218,6 +218,12 @@ async def main():
                 corps = {"ouvert": True, "photos": True, "compte": {"pseudo": "Coco", "role": "moderation", "emailMasque": "co•••@example.com"}}
             elif u.endswith("/api/publiees"):
                 corps = {"contributions": [{"id": "w1", "t": "avis", "cabId": "xl-lhurs", "pseudo": "Léa", "date": "2026-08", "note": 4, "reco": True, "texte": "Très belle nuit.", "photos": ["/api/photo/publiees/1/abc.jpg"]}]}
+            elif "/api/admin/contributions" in u:
+                st = u.split("statut=")[-1]
+                corps = {"contributions": [{"id": 3, "statut": "publiee", "t": "avis", "cabId": "xl-lhurs", "pseudo": "Léa", "note": 4, "texte": "Très belle nuit.", "cree": "2026-12-01T10:00:00Z", "photos": ["publiees/3/abc.jpg"]}] if st == "publiee" else []}
+            elif u.endswith("/api/admin/comptes"):
+                corps = {"comptes": [{"id": 1, "pseudo": "Coco", "emailMasque": "co•••@gmail.com", "role": "moderation", "cree": "2026-12-01", "vu": "2026-12-14", "contributions": 2, "publiees": 1},
+                                     {"id": 2, "pseudo": "Léa", "emailMasque": "le•••@gmail.com", "role": "randonneur", "cree": "2026-12-02", "vu": "2026-12-10", "contributions": 1, "publiees": 1}]}
             elif u.endswith("/api/moderation"):
                 corps = {"attente": [{"id": 7, "t": "avis", "cabId": "xl-lhurs", "pseudo": "Max", "date": "2026-09", "note": 5, "texte": "Super.", "cree": 1765000000000, "photos": ["attente/7/xyz.jpg"]}]}
             else:
@@ -240,6 +246,18 @@ async def main():
         await pg.click("#modListe [data-mod='7'] [data-dec=publier]")
         await pg.wait_for_timeout(600)
         ok(any(r[0] == "moderation/7" and r[1] == {"decision": "publier"} for r in recus), "« Publier » envoie la décision au serveur")
+        ok(await pg.locator('#tabs [data-page="profil"] .badge-mod').count() == 1, "un compteur sur « Mon carnet » signale ce qu'il y a à modérer")
+        await pg.click("#adTabs [data-ad=publiee]"); await pg.wait_for_timeout(600)
+        await pg.fill("[data-adc='3'] [data-champ=texte]", "Très belle nuit, poêle neuf.")
+        await pg.click("[data-adc='3'] [data-adact=enregistrer]"); await pg.wait_for_timeout(500)
+        ok(any(r[0] == "admin/contributions/3" and r[1].get("action") == "modifier" and r[1].get("texte") == "Très belle nuit, poêle neuf." for r in recus), "Administration : on corrige un avis publié")
+        await pg.click("[data-adc='3'] [data-adact=retiree]"); await pg.wait_for_timeout(500)
+        ok(any(r[0] == "admin/contributions/3" and r[1] == {"action": "statut", "statut": "retiree"} for r in recus), "Administration : on retire un avis du site")
+        await pg.click("#adTabs [data-ad=membres]"); await pg.wait_for_timeout(600)
+        ok(await pg.locator("[data-cpt='2'] [data-bloque='1']").count() == 1 and await pg.locator("[data-cpt='1'] [data-bloque]").count() == 0, "Administration : on peut bloquer un membre, pas l'administration")
+        await pg.click("#adTabs [data-ad=sauvegarde]"); await pg.wait_for_timeout(300)
+        ok(await pg.locator("a[href='/api/admin/sauvegarde']").count() == 1, "Administration : la sauvegarde se télécharge")
+        await pg.screenshot(path=str(CAPT / "bureau-administration.png"), full_page=False)
         await pg.screenshot(path=str(CAPT / "bureau-moderation.png"), full_page=False)
         # envoyer un avis avec une photo : réduite dans le navigateur puis envoyée en JPEG
         await pg.goto(base + "index.html#participer"); await pg.wait_for_timeout(700)

@@ -104,6 +104,7 @@ async function api(req, env, url) {
   if (p === "/api/contributions" && req.method === "POST") {
     const c = await compteConnecte(req, env);
     if (!c) return json({ erreur: "Connecte-toi pour envoyer directement." }, 401);
+    if (c.role === "bloque") return json({ erreur: "Ton compte ne peut plus envoyer de contributions. Écris au site si tu penses que c'est une erreur." }, 403);
     const texte = await req.text();
     if (texte.length > 20_000) return json({ erreur: "Message trop long." }, 413);
     let d; try { d = JSON.parse(texte); } catch { return json({ erreur: "Message illisible." }, 400); }
@@ -181,6 +182,12 @@ async function api(req, env, url) {
     await env.DB.prepare("UPDATE contributions SET statut = ?, decide = ?, contenu = ? WHERE id = ?").bind(statut, maintenant(), JSON.stringify(x), +mod[1]).run();
     return json({ ok: true, statut });
   }
+  /* ---------- Administration (adresses listées dans MODERATION) ---------- */
+  if (p.startsWith("/api/admin/")) {
+    const c = await compteConnecte(req, env);
+    if (!estAdmin(c, env)) return json({ erreur: "Réservé à l'administration." }, 403);
+    return admin(req, env, p, url);
+  }
   if (p === "/api/compte" && req.method === "DELETE") {
     const c = await compteConnecte(req, env);
     if (!c) return json({ erreur: "Connecte-toi d'abord." }, 401);
@@ -190,6 +197,84 @@ async function api(req, env, url) {
       env.DB.prepare("DELETE FROM comptes WHERE id = ?").bind(c.id),
     ]);
     return json({ ok: true }, 200, { "Set-Cookie": cookie("", 0) });
+  }
+  return json({ erreur: "Adresse inconnue." }, 404);
+}
+
+/* ---------- Administration : tout voir, corriger, retirer, supprimer, bloquer, sauvegarder ---------- */
+const STATUTS = ["attente", "publiee", "refusee", "traitee", "retiree"];
+async function admin(req, env, p, url) {
+  if (p === "/api/admin/contributions" && req.method === "GET") {
+    const st = url.searchParams.get("statut") || "publiee";
+    const r = st === "tout"
+      ? await env.DB.prepare("SELECT * FROM contributions ORDER BY id DESC LIMIT 1000").all()
+      : await env.DB.prepare("SELECT * FROM contributions WHERE statut = ? ORDER BY id DESC LIMIT 1000").bind(st).all();
+    return json({ contributions: r.results.map(row => ({ id: row.id, statut: row.statut, compteId: row.compte_id, cree: row.cree, decide: row.decide, ...JSON.parse(row.contenu) })) });
+  }
+  const m = p.match(/^\/api\/admin\/contributions\/(\d+)$/);
+  if (m) {
+    const id = +m[1], row = await env.DB.prepare("SELECT * FROM contributions WHERE id = ?").bind(id).first();
+    if (!row) return json({ erreur: "Introuvable." }, 404);
+    const x = JSON.parse(row.contenu);
+    if (req.method === "DELETE") {   // suppression définitive, photos comprises
+      if (env.PHOTOS) for (const k of x.photos || []) await env.PHOTOS.delete(k);
+      await env.DB.prepare("DELETE FROM contributions WHERE id = ?").bind(id).run();
+      return json({ ok: true });
+    }
+    if (req.method === "POST") {
+      let d; try { d = await req.json(); } catch { d = {}; }
+      const s = (v, n) => String(v ?? "").trim().slice(0, n);
+      if (d.action === "modifier") {
+        if (d.pseudo !== undefined && s(d.pseudo, 40)) x.pseudo = s(d.pseudo, 40);
+        if (d.texte !== undefined) x.texte = s(d.texte, 4000);
+        if (d.note !== undefined && x.t === "avis") x.note = Math.max(0, Math.min(5, Math.round(+d.note || 0)));
+        if (d.etat !== undefined && x.t === "sig") x.etat = s(d.etat, 40);
+        if (d.supprimerPhoto) {
+          x.photos = (x.photos || []).filter(k => k !== d.supprimerPhoto);
+          if (env.PHOTOS) await env.PHOTOS.delete(String(d.supprimerPhoto));
+        }
+        x.corrige = maintenant();
+        await env.DB.prepare("UPDATE contributions SET contenu = ?, pseudo = ? WHERE id = ?").bind(JSON.stringify(x), x.pseudo, id).run();
+        return json({ ok: true, contribution: { id, statut: row.statut, ...x } });
+      }
+      if (d.action === "statut" && STATUTS.includes(d.statut) && d.statut !== "attente") {
+        // retirer = cacher du site sans effacer ; remettre = republier (les photos restent où elles sont)
+        if (d.statut === "publiee" && !PUBLIABLES.includes(x.t)) return json({ erreur: "Ce type ne se publie pas directement." }, 400);
+        if (d.statut === "publiee" && env.PHOTOS && (x.photos || []).some(k => k.startsWith("attente/"))) {
+          const apres = [];
+          for (const k of x.photos){ if (!k.startsWith("attente/")){ apres.push(k); continue; } const o = await env.PHOTOS.get(k); if (o){ const n = k.replace(/^attente\//, "publiees/"); await env.PHOTOS.put(n, await o.arrayBuffer(), { httpMetadata: o.httpMetadata }); apres.push(n); } await env.PHOTOS.delete(k); }
+          x.photos = apres;
+        }
+        await env.DB.prepare("UPDATE contributions SET statut = ?, decide = ?, contenu = ? WHERE id = ?").bind(d.statut, maintenant(), JSON.stringify(x), id).run();
+        return json({ ok: true });
+      }
+      return json({ erreur: "Action inconnue." }, 400);
+    }
+  }
+  if (p === "/api/admin/comptes" && req.method === "GET") {
+    const r = await env.DB.prepare(`SELECT c.id, c.pseudo, c.email, c.role, c.cree, c.vu,
+        (SELECT COUNT(*) FROM contributions x WHERE x.compte_id = c.id) AS contributions,
+        (SELECT COUNT(*) FROM contributions x WHERE x.compte_id = c.id AND x.statut = 'publiee') AS publiees
+      FROM comptes c ORDER BY c.vu DESC LIMIT 2000`).all();
+    return json({ comptes: r.results.map(c => ({ id: c.id, pseudo: c.pseudo, emailMasque: masquer(c.email), role: estAdmin(c, env) ? "moderation" : c.role, cree: c.cree, vu: c.vu, contributions: c.contributions, publiees: c.publiees })) });
+  }
+  const mc = p.match(/^\/api\/admin\/comptes\/(\d+)$/);
+  if (mc && req.method === "POST") {
+    let d; try { d = await req.json(); } catch { d = {}; }
+    const cible = await env.DB.prepare("SELECT * FROM comptes WHERE id = ?").bind(+mc[1]).first();
+    if (!cible) return json({ erreur: "Introuvable." }, 404);
+    if (estAdmin(cible, env)) return json({ erreur: "On ne bloque pas un compte de l'administration." }, 400);
+    await env.DB.prepare("UPDATE comptes SET role = ? WHERE id = ?").bind(d.bloque ? "bloque" : "randonneur", cible.id).run();
+    if (d.bloque) await env.DB.prepare("DELETE FROM sessions WHERE compte_id = ?").bind(cible.id).run();
+    return json({ ok: true });
+  }
+  if (p === "/api/admin/sauvegarde" && req.method === "GET") {
+    const x = await env.DB.prepare("SELECT * FROM contributions ORDER BY id").all();
+    const c = await env.DB.prepare("SELECT id, pseudo, email, role, carnet, cree, vu FROM comptes ORDER BY id").all();
+    const corps = JSON.stringify({ version: 1, date: maintenant(), contributions: x.results.map(r => ({ ...r, contenu: JSON.parse(r.contenu) })),
+      comptes: c.results.map(r => ({ ...r, carnet: JSON.parse(r.carnet || "{}") })) }, null, 1);
+    return new Response(corps, { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store",
+      "Content-Disposition": `attachment; filename="cabanes-sauvegarde-${maintenant().slice(0, 10)}.json"` } });
   }
   return json({ erreur: "Adresse inconnue." }, 404);
 }

@@ -151,4 +151,38 @@ ok(n20 === 20, `au-delà de 20 contributions par jour, on attend le lendemain ($
   ok(![...env.PHOTOS._m.keys()].some(k => k.includes(`/${env2}/`)), "refusée, la photo est effacée du stockage");
 }
 
+/* Administration */
+{
+  globalThis.fetch = async () => new Response(JSON.stringify({ id_token: `${b64({})}.${b64({ iss: "https://accounts.google.com", aud: "client-test", sub: "123", email: "corantin@example.com", email_verified: true })}.sig` }));
+  let rr = await req("/api/connexion/google"); const e = new URL(rr.headers.get("Location")).searchParams.get("state"), ce = cookieDe(rr);
+  rr = await req(`/api/connexion/google/retour?state=${e}&code=x`, { headers: { Cookie: ce } });
+  const sa = rr.headers.getSetCookie().find(c => c.startsWith("cdh_session=")).split(";")[0];
+  const A = (chemin, opts = {}) => req(chemin, { ...opts, headers: { Cookie: sa, Origin: ORIGINE, ...(opts.headers || {}) } });
+  ok((await req("/api/admin/contributions", { headers: { Cookie: s3 } })).status === 403, "l'administration est fermée aux randonneurs");
+  const pub = (await (await A("/api/admin/contributions?statut=publiee")).json()).contributions;
+  ok(pub.length >= 1 && pub[0].statut === "publiee" && "compteId" in pub[0], `l'administration liste les contributions publiées (${pub.length})`);
+  const cible = pub.find(x => x.t === "avis");
+  const mod = await (await A(`/api/admin/contributions/${cible.id}`, { method: "POST", body: JSON.stringify({ action: "modifier", texte: "Texte corrigé", note: 3 }) })).json();
+  ok(mod.ok && mod.contribution.texte === "Texte corrigé" && mod.contribution.note === 3, "on corrige le texte et la note d'un avis");
+  const ph0 = (cible.photos || [])[0];
+  if (ph0){ await A(`/api/admin/contributions/${cible.id}`, { method: "POST", body: JSON.stringify({ action: "modifier", supprimerPhoto: ph0 }) });
+    ok(!env.PHOTOS._m.has(ph0), "on supprime une photo d'un avis"); }
+  await A(`/api/admin/contributions/${cible.id}`, { method: "POST", body: JSON.stringify({ action: "statut", statut: "retiree" }) });
+  ok(!(await (await req("/api/publiees")).json()).contributions.some(x => x.id === "w" + cible.id), "un avis retiré disparaît du site");
+  await A(`/api/admin/contributions/${cible.id}`, { method: "POST", body: JSON.stringify({ action: "statut", statut: "publiee" }) });
+  ok((await (await req("/api/publiees")).json()).contributions.some(x => x.id === "w" + cible.id && x.texte === "Texte corrigé"), "et revient, corrigé, quand on le remet");
+  await A(`/api/admin/contributions/${cible.id}`, { method: "DELETE" });
+  ok(!(await env.DB.prepare("SELECT id FROM contributions WHERE id = ?").bind(cible.id).first()) && ![...env.PHOTOS._m.keys()].some(k => k.includes(`/${cible.id}/`)), "suppression définitive : l'avis et ses photos disparaissent");
+  const comptes = (await (await A("/api/admin/comptes")).json()).comptes;
+  const ami = comptes.find(c => c.pseudo !== "Coco" && c.role !== "moderation");
+  ok(comptes.length >= 2 && comptes.every(c => !String(c.emailMasque).includes("example.com") || c.emailMasque.includes("•••")), "la liste des membres ne montre que des e-mails masqués");
+  await A(`/api/admin/comptes/${ami.id}`, { method: "POST", body: JSON.stringify({ bloque: true }) });
+  ok((await poste({ t: "sig", pseudo: "Ami", cabId: "xl-packe", etat: "Bon" }, s3)).status === 401, "un membre bloqué est déconnecté");
+  const moi = comptes.find(c => c.role === "moderation");
+  ok((await A(`/api/admin/comptes/${moi.id}`, { method: "POST", body: JSON.stringify({ bloque: true }) })).status === 400, "on ne peut pas bloquer l'administration");
+  const sv = await A("/api/admin/sauvegarde");
+  const svd = await sv.json();
+  ok(sv.headers.get("Content-Disposition").includes("attachment") && Array.isArray(svd.contributions) && Array.isArray(svd.comptes), "la sauvegarde se télécharge (contributions et comptes)");
+}
+
 if (echecs) { console.log(`\n${echecs} vérification(s) en échec.`); process.exit(1); }
