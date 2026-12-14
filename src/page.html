@@ -487,6 +487,12 @@
                 </div>
                 <div class="f"><label for="x-texte" id="x-texte-lbl">Pourquoi elle mérite sa place *</label><textarea id="x-texte" rows="4"></textarea></div>
                 <p class="hint" id="x-photosHint">Tu as des photos ? Joins-les à l'e-mail qui s'ouvrira à l'envoi. Elles doivent être de toi.</p>
+                <div class="f" id="x-photosEnLigne" hidden>
+                  <label for="x-photos">Tes photos <span class="lc">(4 au plus, facultatif)</span></label>
+                  <input type="file" id="x-photos" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" multiple>
+                  <div class="galerie" id="x-photosApercu"></div>
+                  <p class="hint">Elles doivent être de toi. Avant l'envoi, on les réduit et on retire leurs informations cachées (lieu GPS, appareil). Elles n'apparaissent qu'après relecture.</p>
+                </div>
               </fieldset>
 
               <fieldset>

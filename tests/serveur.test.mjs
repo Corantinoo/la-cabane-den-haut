@@ -21,7 +21,15 @@ function faussesD1() {
 }
 
 const ORIGINE = "https://cabanes.test";
-const env = { DB: faussesD1(), GOOGLE_CLIENT_ID: "client-test", GOOGLE_CLIENT_SECRET: "secret-test", MODERATION: "Corantin@Example.com", ASSETS: { fetch: () => new Response("page") } };
+/* R2 minimal : un dictionnaire en mémoire */
+function fauxR2() {
+  const m = new Map();
+  return { _m: m,
+    put: async (k, v, o = {}) => { m.set(k, { data: new Uint8Array(v instanceof ArrayBuffer ? v : v.buffer || v), httpMetadata: o.httpMetadata || {} }); },
+    get: async k => { const x = m.get(k); return x ? { body: x.data, httpMetadata: x.httpMetadata, arrayBuffer: async () => x.data.buffer.slice(0) } : null; },
+    delete: async k => { m.delete(k); } };
+}
+const env = { DB: faussesD1(), PHOTOS: fauxR2(), GOOGLE_CLIENT_ID: "client-test", GOOGLE_CLIENT_SECRET: "secret-test", MODERATION: "Corantin@Example.com", ASSETS: { fetch: () => new Response("page") } };
 const b64 = o => Buffer.from(JSON.stringify(o)).toString("base64url");
 globalThis.fetch = async (url) => {
   if (String(url).startsWith("https://oauth2.googleapis.com/token"))
@@ -108,5 +116,39 @@ const s3 = r.headers.getSetCookie().find(c => c.startsWith("cdh_session=")).spli
 ok((await req("/api/moderation", { headers: { Cookie: s3 } })).status === 403, "un randonneur ordinaire n'a pas accès à la modération");
 let n20 = 0; for (let i = 0; i < 21; i++) if ((await poste({ t: "sig", pseudo: "Ami", cabId: "xl-packe", etat: "Bon" }, s3)).ok) n20++;
 ok(n20 === 20, `au-delà de 20 contributions par jour, on attend le lendemain (${n20} acceptées)`);
+
+/* Photos jointes : privées tant que l'avis n'est pas publié, effacées s'il est refusé */
+{
+  // une nouvelle session pour l'auteur (le compte précédent vient d'être supprimé)
+  globalThis.fetch = async () => new Response(JSON.stringify({ id_token: `${b64({})}.${b64({ iss: "https://accounts.google.com", aud: "client-test", sub: "123", email: "corantin@example.com", email_verified: true })}.sig` }));
+  let rr = await req("/api/connexion/google"); const e = new URL(rr.headers.get("Location")).searchParams.get("state"), ce = cookieDe(rr);
+  rr = await req(`/api/connexion/google/retour?state=${e}&code=x`, { headers: { Cookie: ce } });
+  const sp = rr.headers.getSetCookie().find(c => c.startsWith("cdh_session=")).split(";")[0];
+  const jpeg = new Uint8Array([0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3, 4]);
+  const envoi = await (await poste({ t: "avis", pseudo: "Coco", cabId: "xl-packe", note: 4, texte: "Avec photo" }, sp)).json();
+  ok(Number.isInteger(envoi.id), "l'envoi d'une contribution renvoie son numéro (pour y joindre des photos)");
+  const photo = (corps, type = "image/jpeg", cookie = sp) => req(`/api/contributions/${envoi.id}/photos`, { method: "POST", body: corps, headers: { "Content-Type": type, Cookie: cookie, Origin: ORIGINE } });
+  ok((await photo(jpeg)).ok, "on joint une photo JPEG à sa contribution");
+  ok((await photo(new TextEncoder().encode("<svg>"), "image/jpeg")).status === 415, "un fichier qui n'est pas une photo est refusé");
+  ok((await photo(jpeg, "image/svg+xml")).status === 415, "les formats autres que JPEG et WebP sont refusés");
+  ok((await photo(jpeg, "image/jpeg", s3)).status === 404, "on ne peut pas joindre de photo à la contribution de quelqu'un d'autre");
+  for (let i = 0; i < 4; i++) await photo(jpeg);
+  ok(env.PHOTOS._m.size === 4, `4 photos au plus par contribution (${env.PHOTOS._m.size})`);
+  const cle = [...env.PHOTOS._m.keys()][0];
+  ok((await req("/api/photo/" + cle)).status === 403 && (await req("/api/photo/" + cle, { headers: { Cookie: s3 } })).status === 403, "une photo en attente n'est visible de personne d'autre que la modération");
+  const sm = sp;   // l'auteur est aussi l'adresse de modération dans ce test
+  ok((await req("/api/photo/" + cle, { headers: { Cookie: sm } })).ok, "la modération voit la photo en attente");
+  const att = (await (await req("/api/moderation", { headers: { Cookie: sm } })).json()).attente.find(x => x.id === envoi.id);
+  ok(att && att.photos.length === 4, "la file de modération liste les photos jointes");
+  await req(`/api/moderation/${envoi.id}`, { method: "POST", body: JSON.stringify({ decision: "publier" }), headers: { Cookie: sm, Origin: ORIGINE } });
+  const pub = (await (await req("/api/publiees")).json()).contributions.find(x => x.id === "w" + envoi.id);
+  ok(pub && pub.photos.length === 4 && pub.photos.every(u => u.startsWith("/api/photo/publiees/")), "publiées, les photos suivent l'avis");
+  const rp = await req(pub.photos[0]);
+  ok(rp.ok && rp.headers.get("Content-Type") === "image/jpeg" && [...env.PHOTOS._m.keys()].every(k => k.startsWith("publiees/")), "une photo publiée est visible de tous, plus rien en attente");
+  const env2 = (await (await poste({ t: "sig", pseudo: "Coco", cabId: "xl-packe", etat: "Bon" }, sp)).json()).id;
+  await req(`/api/contributions/${env2}/photos`, { method: "POST", body: jpeg, headers: { "Content-Type": "image/jpeg", Cookie: sp, Origin: ORIGINE } });
+  await req(`/api/moderation/${env2}`, { method: "POST", body: JSON.stringify({ decision: "refuser" }), headers: { Cookie: sm, Origin: ORIGINE } });
+  ok(![...env.PHOTOS._m.keys()].some(k => k.includes(`/${env2}/`)), "refusée, la photo est effacée du stockage");
+}
 
 if (echecs) { console.log(`\n${echecs} vérification(s) en échec.`); process.exit(1); }
