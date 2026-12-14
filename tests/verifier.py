@@ -160,8 +160,40 @@ async def main():
                 await pg.wait_for_timeout(500)
                 nb = await pg.evaluate("document.querySelectorAll('#detHero img, #list .card img').length")
                 ok(nb > 0, f"photos chargées depuis dist/photos ({nb} visibles)")
+            # cœur des favoris dans la liste, mode nuit, autres abris
+            await pg.evaluate("location.hash = '#carte'")
+            await pg.wait_for_timeout(400)
+            if nom == "mobile":
+                await pg.evaluate("document.querySelector('#panel').classList.remove('closed')")
+                await pg.wait_for_timeout(300)
+            if await pg.is_visible("#detailBack"):
+                await pg.click("#detailBack")
+                await pg.wait_for_timeout(300)
+            cid = await pg.evaluate("document.querySelector('#list .card').dataset.id")
+            await pg.click(f"#list .card [data-favc='{cid}']")
+            await pg.wait_for_timeout(300)
+            ok(await pg.evaluate(f"JSON.parse(localStorage.getItem('le-bon-toit-favoris')).includes('{cid}')") and await pg.is_visible("#list .coeur-fav.on"),
+               "le cœur d'une carte ajoute la cabane aux favoris sans ouvrir la fiche")
+            async def theme():
+                if nom == "mobile":
+                    await pg.click("#menuData summary"); await pg.click("#menuTheme")
+                else:
+                    await pg.click("#btnTheme")
+            await theme()
+            ok(await pg.evaluate("document.documentElement.dataset.theme") in ("dark", "light") and await pg.evaluate("localStorage.getItem('cabanes-theme')") is not None,
+               "le bouton jour / nuit change le thème et s'en souvient")
+            await pg.screenshot(path=str(CAPT / f"{nom}-theme-bascule.png"))
+            await theme()
+            if nom == "mobile":
+                await pg.click("#menuData summary")
+                ok(await pg.is_visible("#menuRI"), "« Autres abris » est dans le menu sur téléphone")
+                await pg.click("#menuData summary")
+            else:
+                ok(await pg.is_visible("#btnRI"), "le bouton « Autres abris » est visible sur le site public")
+            ok(await pg.evaluate("innerWidth") == vue["width"] and await pg.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), "la page tient dans la largeur de l'écran, sans dézoom")
             await pg.evaluate("location.hash = '#profil'")
             await pg.wait_for_timeout(300)
+            ok(await pg.evaluate(f"document.querySelector('#profilCorps [data-fav=\"{cid}\"]') !== null"), "la cabane en favori apparaît dans Mon carnet")
             nm = await pg.evaluate("document.querySelectorAll('#profilCorps .med').length")
             ok(nm == 35, f"Mon carnet : les 35 médailles sont listées ({nm})")
             await pg.click("#profilCorps [data-med=hiver]")

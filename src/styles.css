@@ -830,6 +830,7 @@ body.accueil-ouvert{overflow:hidden}
   #accueil .ac-entrer{left:0;right:0;top:auto;bottom:104px;justify-content:center}
   #accueil .ac-frise{bottom:12px;margin-top:0}
   #accueil .ac-heure > .ac-cotes{margin:6px auto 0}
+  #accueil .ac-heure small{padding:0 18px;letter-spacing:.08em;line-height:1.4}
 }
 @media (prefers-reduced-motion: reduce){#accueil h1,#accueil .ac-titre p,#accueil .ac-entrer,#accueil .ac-heure,#accueil .ac-frise{animation-duration:.01s;animation-delay:0s}}
 
@@ -837,3 +838,18 @@ body.accueil-ouvert{overflow:hidden}
 .hero-img img{animation:heroFondu .6s ease}
 @keyframes heroFondu{from{opacity:.25}to{opacity:1}}
 @media (prefers-reduced-motion: reduce){.hero-img img{animation:none}}
+
+/* Cœur des favoris */
+.coeur-fav{display:inline-grid;place-items:center;width:32px;height:32px;margin:-6px 2px -6px -4px;border:0;border-radius:50%;background:transparent;color:var(--muted);cursor:pointer;flex:none}
+.coeur-fav svg{width:19px;height:19px}
+.coeur-fav:hover{background:var(--panel-2);color:var(--rouge)}
+.coeur-fav:focus-visible{outline:2px solid var(--or);outline-offset:1px}
+.coeur-fav.on{color:var(--rouge)}
+.coeur-fav.on svg{animation:coeurBat .35s ease}
+@keyframes coeurBat{50%{transform:scale(1.25)}}
+@media (prefers-reduced-motion: reduce){.coeur-fav.on svg{animation:none}}
+#dFav.fav-on svg{color:var(--rouge)}
+#accueil{overflow:hidden}
+/* Sur téléphone, le mode nuit et les autres abris passent dans le menu pour que l'en-tête tienne en 390 px */
+.menu-affichage{display:none}
+@media (max-width:760px){ #btnTheme,#btnRI{display:none} .menu-affichage{display:grid;gap:2px} }
