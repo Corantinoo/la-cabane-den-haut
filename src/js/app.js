@@ -2580,26 +2580,41 @@ async function rafraichirPubliees(){
   const r = await fetch("/api/publiees", {cache: "no-store", credentials: "same-origin"}).then(x => x.json()).catch(() => null);
   if (r && Array.isArray(r.contributions)) integrerPubliees(r.contributions);
 }
+/* Les demandes rangées par type : nouvelles cabanes, modifications, avis, signalements, autres */
+const GROUPES_MOD = [["tout", "Tout", () => true], ["cabanes", "Nouvelles cabanes", x => x.t === "prop"], ["modifs", "Modifications", x => x.t === "corr"],
+  ["avis", "Avis", x => x.t === "avis"], ["sig", "Signalements", x => x.t === "sig"], ["autres", "Autres", x => !["prop", "corr", "avis", "sig"].includes(x.t)]];
+let modGroupe = "tout";
 async function chargerModeration(){
   const z = $("#modListe"); if (!z) return;
   const r = await api("/api/moderation").catch(() => ({ok:false, d:{}}));
   if (!r.ok){ z.innerHTML = `<p class="hint">${esc(r.d.erreur || "Impossible de charger la file de modération.")}</p>`; return; }
   const l = r.d.attente || [];
   $("#modN").textContent = l.length ? `(${l.length})` : ""; badgeModeration(l.length);
-  z.innerHTML = !l.length ? `<p class="hint">Rien à relire pour l'instant.</p>` : l.map(x => {
+  const grp = GROUPES_MOD.find(g => g[0] === modGroupe) || GROUPES_MOD[0], vis = l.filter(grp[2]);
+  const chips = l.length ? `<div class="chips mod-groupes" role="group" aria-label="Type de demande">${GROUPES_MOD.map(([k, lab, f]) => { const n = l.filter(f).length;
+    return `<button type="button" class="chip${k === modGroupe ? " on" : ""}" data-mgrp="${k}" aria-pressed="${k === modGroupe}"${!n && k !== "tout" ? " disabled" : ""}>${lab} <b>${n}</b></button>`; }).join("")}</div>` : "";
+  z.innerHTML = chips + (!l.length ? `<p class="hint">Rien à relire pour l'instant.</p>` : !vis.length ? `<p class="hint">Rien de ce type en attente.</p>` : vis.map(x => {
     const cab = cabanes.find(c => c.id === x.cabId), nomCab = cab ? cab.nom : (x.cab || "");
     const details = [x.note ? `Note : ${x.note} / 5` : "", x.reco === true ? "Recommande" : x.reco === false ? "Ne recommande pas" : "", x.etat ? `État : ${x.etat}` : "",
       (x.pb || []).length ? `Remarqué : ${x.pb.join(", ")}` : "", (x.quoi || []).length ? `À corriger : ${x.quoi.join(", ")}` : "",
       x.prop ? `${x.prop.nom}${x.prop.massif ? " · " + x.prop.massif : ""}${x.prop.alt ? " · " + x.prop.alt + " m" : ""}` : "",
       x.culture ? `« ${x.culture.titre} »${x.culture.source ? " · source : " + x.culture.source : ""}` : "", x.date ? `Passage : ${x.date}` : ""].filter(Boolean).join(" · ");
     const direct = ["avis", "sig"].includes(x.t);
+    const liens = [cab ? `<button class="linkbtn" type="button" data-mfiche="${esc(cab.id)}">Ouvrir la fiche</button>` : "",
+      x.prop && x.prop.lat != null ? `<button class="linkbtn" type="button" data-mpos="${x.prop.lat},${x.prop.lng}" data-mnom="${esc(x.prop.nom)}">Voir l'emplacement sur la carte</button>` : "",
+      x.prop && /^https:\/\/(www\.)?(refuges\.info|pyrenees-refuges\.com)\//.test(x.prop.lien || "") ? `<a class="linkbtn" href="${esc(x.prop.lien)}" target="_blank" rel="noopener">Sa fiche sur ${esc(new URL(x.prop.lien).hostname.replace("www.", ""))}</a>` : ""].filter(Boolean).join(" · ");
     return `<article class="mod carte-box" data-mod="${x.id}"><div class="mod-h"><b>${esc(TYPES_MOD[x.t] || x.t)}</b>${nomCab ? ` · ${esc(nomCab)}` : ""}<span class="hint">par ${esc(x.pseudo)}, ${new Date(x.cree).toLocaleDateString("fr-FR")}</span></div>
+      ${liens ? `<p class="mod-liens">${liens}</p>` : ""}
       ${details ? `<p class="hint">${esc(details)}</p>` : ""}${x.texte ? `<p>${esc(x.texte)}</p>` : ""}
       ${(x.photos || []).length ? `<div class="galerie">${x.photos.filter(k => /^attente\//.test(k)).map(k => `<a class="vig" href="/api/photo/${esc(k)}" target="_blank" rel="noopener"><img src="/api/photo/${esc(k)}" alt="Photo jointe" loading="lazy"></a>`).join("")}</div><p class="hint">Les photos sont publiées avec le message, ou effacées s'il est refusé.</p>` : ""}
       <div class="envoi">${direct ? `<button class="btn primary" type="button" data-dec="publier">Publier</button>`
         : `<button class="btn ghost" type="button" data-code>Copier le code pour mon carnet</button><button class="btn primary" type="button" data-dec="publier">Marquer comme traitée</button>`}
         <button class="btn ghost danger" type="button" data-dec="refuser">Refuser</button></div></article>`;
-  }).join("");
+  }).join(""));
+  z.querySelectorAll("[data-mgrp]").forEach(b => b.onclick = () => { modGroupe = b.dataset.mgrp; chargerModeration(); });
+  z.querySelectorAll("[data-mfiche]").forEach(b => b.onclick = () => { allerPage("carte"); ouvrirDetail(b.dataset.mfiche, true); });
+  z.querySelectorAll("[data-mpos]").forEach(b => b.onclick = () => { const [la, lo] = b.dataset.mpos.split(",").map(Number); allerPage("carte");
+    setTimeout(() => { map.flyTo([la, lo], 15); L.popup().setLatLng([la, lo]).setContent(`<div class="pop"><div class="kicker">Proposition</div><h4>${esc(b.dataset.mnom || "Cabane proposée")}</h4></div>`).openOn(map); }, 200); });
   z.querySelectorAll("[data-mod]").forEach(el => {
     const x = l.find(y => String(y.id) === el.dataset.mod);
     el.querySelectorAll("[data-dec]").forEach(b => b.onclick = async () => {

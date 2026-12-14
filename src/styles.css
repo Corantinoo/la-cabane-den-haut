@@ -889,3 +889,9 @@ svg.profil .curseur .bt{fill:#F4EDDF;font:700 11px "Nunito Sans",sans-serif}
 .souv-img{max-width:100%;max-height:180px;border-radius:10px;object-fit:cover}
 .niv-det summary{cursor:pointer;font-weight:700;margin:6px 0}
 @media (min-width:761px){ .med-det{position:sticky;top:12px;max-height:calc(100vh - 110px);overflow:auto} }
+
+/* Administration : demandes par type */
+.mod-groupes{margin:4px 0 14px}
+.mod-groupes .chip b{margin-left:4px;font-weight:800}
+.mod-groupes .chip:disabled{opacity:.45;cursor:default}
+.mod-liens{margin:4px 0 0;display:flex;flex-wrap:wrap;gap:4px 10px}
