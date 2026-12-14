@@ -274,7 +274,7 @@ let favoris = new Set(); try { favoris = new Set(JSON.parse(lsGet(KEY_FAVS)) || 
 const sauverFavoris = () => { lsSet(KEY_FAVS, JSON.stringify([...favoris])); if (typeof envoyerCarnet === "function") envoyerCarnet(); };
 const photosDB = new Map();
 const urlCache = new Map();
-function urlPhoto(p){ if (!urlCache.has(p.id)) urlCache.set(p.id, URL.createObjectURL(p.blob)); return urlCache.get(p.id); }
+function urlPhoto(p){ if (p.url) return p.url; if (!urlCache.has(p.id)) urlCache.set(p.id, URL.createObjectURL(p.blob)); return urlCache.get(p.id); }
 
 let bkTimer = null;
 function sauver(){
@@ -647,6 +647,7 @@ function faitsHtml(c){
 
 /* ---- Photo principale en tête de fiche, avec flèches pour passer aux autres ---- */
 let carIdx = 0, carCid = null;
+document.addEventListener("error", e => { const i = e.target; if (i && i.tagName === "IMG" && /\/api\/photo\//.test(i.src)){ const b = i.closest(".vig, .carr-thumbs button"); if (b) b.hidden = true; } }, true);
 const idsPhotos = c => { const ids = c.photos.filter(id => photosDB.has(id)); const i = ids.indexOf(c.photoPrincipale); if (i > 0){ ids.splice(i, 1); ids.unshift(c.photoPrincipale); } return ids; };
 function carrouselHtml(c){
   const ids = idsPhotos(c);
@@ -664,7 +665,20 @@ function carrouselHtml(c){
 function rendreCarrousel(){
   const c = cabanes.find(x => x.id === selId), h = $("#detHero"); if (!c || !h) return;
   h.innerHTML = carrouselHtml(c); h.hidden = !h.innerHTML.trim();
+  defilement(c);
 }
+let carTimer = null, carPause = 0;
+function defilement(c){
+  clearInterval(carTimer); carTimer = null;
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches || idsPhotos(c).length < 2) return;
+  carTimer = setInterval(() => {
+    const h = $("#detHero");
+    if (!h || h.hidden || selId !== c.id || !h.isConnected || h.offsetParent === null){ clearInterval(carTimer); carTimer = null; return; }
+    if (Date.now() < carPause || h.matches(":hover") || !$("#lb").hidden) return;
+    carIdx++; h.innerHTML = carrouselHtml(c);
+  }, 4500);
+}
+["pointerdown", "keydown", "focusin"].forEach(ev => document.addEventListener(ev, e => { if (e.target.closest && e.target.closest("#detHero")) carPause = Date.now() + 12000; }, true));
 $("#vueDetail").addEventListener("click", e => {
   const c = cabanes.find(x => x.id === selId); if (!c) return;
   const nav = e.target.closest("[data-car]"), th = e.target.closest("[data-cari]"), zm = e.target.closest("[data-carzoom]");
@@ -2160,16 +2174,14 @@ function avisVHtml(c){
   const avecReco = av.filter(a => a.reco === true || a.reco === false), recos = avecReco.filter(a => a.reco === true).length;
   const notes = av.filter(a => a.note), moy = notes.length ? notes.reduce((s,a) => s + (+a.note), 0) / notes.length : 0;
   const ph = id => c.photos.filter(p => photosDB.get(p)?.avisId === id);
-  // photos publiées en ligne (servies par le site, adresses /api/photo/publiees/…)
-  const enLigne = (x, auteur) => (x.enLigne || []).filter(u => /^\/api\/photo\/publiees\//.test(u)).map(u => `<a class="vig" href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="Photo de ${esc(auteur || "un randonneur")}" loading="lazy"></a>`).join("");
   const mois = d => d ? moisAnnee(d.length === 7 ? d + "-15" : d) : "";
   return `<div class="blk"><h4>Avis des randonneurs <span class="lc">${av.length ? `${av.length} avis${moy ? ` · ${fr1(moy)} / 5` : ""}${avecReco.length ? ` · ${recos} sur ${avecReco.length} recommandent` : ""}` : ""}</span></h4>
     ${av.map(a => `<div class="visite"><div class="visite-h"><strong>${esc(a.pseudo || "Un randonneur")}</strong><span>${recoHtml(a.reco)}${a.note ? `<span class="ress">★ ${a.note}</span>` : ""}</span></div>
       ${a.date ? `<div class="m">Passage en ${mois(a.date)}</div>` : ""}${a.texte ? `<p>${esc(a.texte)}</p>` : ""}
-      ${ph(a.id).length || (a.enLigne || []).length ? `<div class="galerie">${vignettes(ph(a.id))}${enLigne(a, a.pseudo)}</div>` : ""}
+      ${ph(a.id).length ? `<div class="galerie">${vignettes(ph(a.id))}</div>` : ""}
       <div class="act no-partage"><button class="linkbtn" type="button" data-avdel="${esc(a.id)}">Retirer cet avis</button></div></div>`).join("")}
     ${sg.length ? `<div class="sig-v"><div><b>Dernier signalement</b> · ${esc(sg[0].pseudo || "un randonneur")}${sg[0].date ? ", " + mois(sg[0].date) : ""}${sg[0].etat ? " · état " + esc(sg[0].etat.toLowerCase()) : ""}${(sg[0].pb||[]).length ? " · " + esc(sg[0].pb.join(", ").toLowerCase()) : ""}</div>${sg[0].texte ? `<p>${esc(sg[0].texte)}</p>` : ""}
-      ${ph(sg[0].id).length || (sg[0].enLigne || []).length ? `<div class="galerie">${vignettes(ph(sg[0].id))}${enLigne(sg[0], sg[0].pseudo)}</div>` : ""}<button class="linkbtn no-partage" type="button" data-sigdel="${esc(sg[0].id)}">Retirer ce signalement</button></div>` : ""}
+      ${ph(sg[0].id).length ? `<div class="galerie">${vignettes(ph(sg[0].id))}</div>` : ""}<button class="linkbtn no-partage" type="button" data-sigdel="${esc(sg[0].id)}">Retirer ce signalement</button></div>` : ""}
   </div>`;
 }
 async function retirerContribFiche(c, champ, id){
@@ -2283,12 +2295,17 @@ function integrerPubliees(l){
   let n = 0;
   // on repart de la liste du serveur : un avis corrigé, retiré ou dont les photos ont changé est à jour
   for (const cab of cabanes){ const a = cab.avisV.length, b = cab.sigV.length;
-    cab.avisV = cab.avisV.filter(x => !/^w\d+$/.test(x.id)); cab.sigV = cab.sigV.filter(x => !/^w\d+$/.test(x.id)); n += a - cab.avisV.length + b - cab.sigV.length; }
+    cab.avisV = cab.avisV.filter(x => !/^w\d+$/.test(x.id)); cab.sigV = cab.sigV.filter(x => !/^w\d+$/.test(x.id)); n += a - cab.avisV.length + b - cab.sigV.length;
+    const web = cab.photos.filter(id => photosDB.get(id)?.web); if (web.length){ cab.photos = cab.photos.filter(id => !photosDB.get(id)?.web); web.forEach(id => photosDB.delete(id)); n++; } }
+  // les photos publiées des randonneurs rejoignent celles de la fiche : carrousel en tête, vignettes sous l'avis, visionneuse
+  const ajouterPhotosWeb = (cab, x) => { for (const u of (x.photos || []).filter(u => /^\/api\/photo\/publiees\//.test(u))){
+    const id = "web-" + u.split("/").slice(-2).join("-"); photosDB.set(id, {id, web: true, url: u, thumb: u, cabaneId: cab.id, avisId: x.id, visiteId: null, legende: "", auteur: x.pseudo || "", date: x.date ? x.date + "-15" : ""});
+    if (!cab.photos.includes(id)) cab.photos.push(id); } };
   for (const x of l){
     const cab = cabanes.find(c => c.id === x.cabId); if (!cab) continue;
-    if (x.t === "avis" && !cab.avisV.some(a => a.id === x.id)){ cab.avisV.push({id:x.id, pseudo:x.pseudo, date:x.date, note:+x.note || 0, reco:x.reco ?? null, texte:x.texte || "", enLigne: x.photos || []}); n++; }
+    if (x.t === "avis" && !cab.avisV.some(a => a.id === x.id)){ cab.avisV.push({id:x.id, pseudo:x.pseudo, date:x.date, note:+x.note || 0, reco:x.reco ?? null, texte:x.texte || ""}); ajouterPhotosWeb(cab, x); n++; }
     if (x.t === "sig" && !cab.sigV.some(a => a.id === x.id)){
-      cab.sigV.push({id:x.id, pseudo:x.pseudo, date:x.date, etat:x.etat || "", pb:x.pb || [], texte:x.texte || "", enLigne: x.photos || []}); n++;
+      cab.sigV.push({id:x.id, pseudo:x.pseudo, date:x.date, etat:x.etat || "", pb:x.pb || [], texte:x.texte || ""}); ajouterPhotosWeb(cab, x); n++;
       const dEtat = etatConstate(cab);
       if (x.etat && ETAT_VERS_FICHE[x.etat] && (!dEtat || x.date + "-15" >= dEtat)) cab.etat = ETAT_VERS_FICHE[x.etat];
     }
