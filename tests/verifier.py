@@ -313,7 +313,9 @@ async def main():
                 corps = {"comptes": [{"id": 1, "pseudo": "Coco", "emailMasque": "co•••@gmail.com", "role": "moderation", "cree": "2026-12-01", "vu": "2026-12-14", "contributions": 2, "publiees": 1},
                                      {"id": 2, "pseudo": "Léa", "emailMasque": "le•••@gmail.com", "role": "randonneur", "cree": "2026-12-02", "vu": "2026-12-10", "contributions": 1, "publiees": 1}]}
             elif u.endswith("/api/moderation"):
-                corps = {"attente": [{"id": 7, "t": "avis", "cabId": "xl-lhurs", "pseudo": "Max", "date": "2026-09", "note": 5, "texte": "Super.", "cree": 1765000000000, "photos": ["attente/7/xyz.jpg"]}]}
+                corps = {"attente": [{"id": 7, "t": "avis", "cabId": "xl-lhurs", "pseudo": "Max", "date": "2026-09", "note": 5, "texte": "Super.", "cree": 1765000000000, "photos": ["attente/7/xyz.jpg"]},
+                                     {"id": 8, "t": "prop", "pseudo": "Nina", "texte": "Petite cabane au-dessus du lac.", "cree": 1765000000000, "prop": {"nom": "Cabane du Lac Bleu", "lat": 42.9, "lng": 0.1, "alt": 1950, "lien": "https://www.refuges.info/point/123"}},
+                                     {"id": 9, "t": "corr", "cabId": "xl-lhurs", "pseudo": "Paul", "texte": "8 places, pas 6.", "quoi": ["places"], "cree": 1765000000000}]}
             else:
                 corps = {"carnet": None}
             await route.fulfill(status=200, content_type="application/json", body=json.dumps(corps))
@@ -332,6 +334,16 @@ async def main():
         await pg.wait_for_timeout(900)
         ok(await pg.is_visible("#modListe [data-mod='7']"), "la modératrice voit la contribution en attente dans Mon carnet")
         ok(await pg.locator("#modListe [data-mod='7'] img[src='/api/photo/attente/7/xyz.jpg']").count() == 1, "les photos jointes s'affichent dans la file de modération")
+        n_cab = await pg.evaluate("document.querySelector('#modListe [data-mgrp=cabanes] b').textContent")
+        await pg.click("#modListe [data-mgrp=cabanes]")
+        await pg.wait_for_timeout(300)
+        ok(n_cab == "1" and await pg.locator("#modListe [data-mod]").count() == 1 and await pg.is_visible("#modListe [data-mod='8'] [data-mpos]"),
+           "administration : les demandes se rangent par type (nouvelles cabanes, modifications…) avec un lien vers l'emplacement")
+        await pg.click("#modListe [data-mgrp=modifs]")
+        await pg.wait_for_timeout(300)
+        ok(await pg.is_visible("#modListe [data-mod='9'] [data-mfiche]"), "administration : une demande de modification ouvre la fiche concernée")
+        await pg.click("#modListe [data-mgrp=tout]")
+        await pg.wait_for_timeout(300)
         await pg.click("#modListe [data-mod='7'] [data-dec=publier]")
         await pg.wait_for_timeout(600)
         ok(any(r[0] == "moderation/7" and r[1] == {"decision": "publier"} for r in recus), "« Publier » envoie la décision au serveur")
