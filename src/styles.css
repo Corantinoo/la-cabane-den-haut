@@ -419,6 +419,15 @@ input[type=number]{font-variant-numeric:tabular-nums}
 .tag.alerte{background:var(--warn-bg);color:var(--rouge);border:1px solid var(--rouge);font-weight:800}
 .pin.alerte svg{opacity:.8}
 .pin.alerte::after{content:"!";position:absolute;left:20px;top:-4px;width:15px;height:15px;border-radius:50%;background:var(--rouge);color:#fff;font:800 11px/15px var(--body);text-align:center}
+/* Administration */
+.admin .tabs2{margin-bottom:14px;flex-wrap:wrap}
+.ad-champs{display:flex;flex-wrap:wrap;gap:0 12px}
+.ad-champs .f{flex:1 1 140px}
+.ad-ph{display:inline-flex;flex-direction:column;align-items:flex-start;gap:4px}
+.ad-membres{display:flex;flex-direction:column;gap:8px}
+.ad-membre{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:var(--panel-2)}
+.ad-membre.bloque{opacity:.7}
+.badge-mod{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;margin-left:6px;border-radius:99px;background:var(--or);color:#fff;font:800 11px "Nunito Sans",sans-serif}
 /* Pastilles de regroupement */
 .groupe{display:flex;align-items:center;justify-content:center;border-radius:50%;background:var(--forest);color:#fff;
   border:3px solid var(--bg);box-shadow:0 2px 8px rgba(0,0,0,.3);font:700 14px/1 var(--body);cursor:pointer}
