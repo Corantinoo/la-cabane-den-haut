@@ -832,3 +832,8 @@ body.accueil-ouvert{overflow:hidden}
   #accueil .ac-heure > .ac-cotes{margin:6px auto 0}
 }
 @media (prefers-reduced-motion: reduce){#accueil h1,#accueil .ac-titre p,#accueil .ac-entrer,#accueil .ac-heure,#accueil .ac-frise{animation-duration:.01s;animation-delay:0s}}
+
+/* Photo de tête qui défile : fondu doux */
+.hero-img img{animation:heroFondu .6s ease}
+@keyframes heroFondu{from{opacity:.25}to{opacity:1}}
+@media (prefers-reduced-motion: reduce){.hero-img img{animation:none}}
