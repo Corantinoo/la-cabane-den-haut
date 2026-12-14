@@ -16,6 +16,7 @@
   // Base des comptes (tableau de bord Cloudflare > D1 > cabanes-comptes)
   // Adresses Google des personnes qui relisent les contributions (séparées par des virgules)
   "vars": { "MODERATION": "corantin.drm@gmail.com" },
+  "keep_vars": true,        // ne jamais effacer à la publication les variables saisies dans le tableau de bord
   "d1_databases": [{ "binding": "DB", "database_name": "cabanes-comptes", "database_id": "f5ca3cd1-7e30-4c4a-9cd6-5b1c155f7582" }]
   // Identifiants Google : à saisir comme « secrets » dans le tableau de bord (GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET).
 }
