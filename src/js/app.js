@@ -1917,7 +1917,8 @@ function rendrePart(){
   document.querySelectorAll(".tabs2 [data-pm]").forEach(b => b.setAttribute("aria-selected", b.dataset.pm === m));
   $("#partProp").hidden = m !== "prop"; $("#partCab").hidden = !(m === "sig" || m === "avis");
   $("#partSig").hidden = m !== "sig"; $("#partAvis").hidden = m !== "avis"; $("#partCulture").hidden = m !== "culture";
-  $("#x-dateWrap").hidden = !d.date; $("#x-etatWrap").hidden = !d.etat; $("#x-photosHint").hidden = !d.photos;
+  const enLigne = !!(d.photos && compte.moi && compte.photos);   // connecté et stockage ouvert : les photos partent avec le message
+  $("#x-dateWrap").hidden = !d.date; $("#x-etatWrap").hidden = !d.etat; $("#x-photosHint").hidden = !d.photos || enLigne; $("#x-photosEnLigne").hidden = !enLigne;
   $("#x-passage-lgd").textContent = d.passage;
   const corr = m === "avis" && typeAvis() === "correction";
   $("#a-noteWrap").hidden = corr; $("#a-recoWrap").hidden = corr; $("#a-quoiWrap").hidden = !corr;
@@ -2010,9 +2011,20 @@ async function envoyerPart(e){
   if (compte.moi){   /* connecté : la contribution part directement, relue avant publication */
     const b = $("#partEnvoyer"); b.disabled = true;
     const r = await api("/api/contributions", {method:"POST", body: JSON.stringify(payload)}).catch(() => ({ok:false, d:{}}));
+    if (!r.ok){ b.disabled = false; return manque(r.d.erreur || "L'envoi a échoué. Vérifie ta connexion et réessaie."); }
+    let photosOk = 0, photosKo = 0;
+    const fichiers = PART[m].photos && compte.photos ? [...($("#x-photos").files || [])].slice(0, 4) : [];
+    for (let i = 0; i < fichiers.length; i++){
+      ok(`Envoi des photos… ${i + 1} sur ${fichiers.length}`);
+      try {
+        const blob = await reduirePhoto(fichiers[i]);
+        const rp = await fetch(`/api/contributions/${r.d.id}/photos`, {method: "POST", credentials: "same-origin", headers: {"Content-Type": "image/jpeg"}, body: blob});
+        rp.ok ? photosOk++ : photosKo++;
+      } catch(e){ photosKo++; }
+    }
     b.disabled = false;
-    if (!r.ok) return manque(r.d.erreur || "L'envoi a échoué. Vérifie ta connexion et réessaie.");
-    ok(`Merci ! Ta contribution est arrivée. Elle sera relue avant d'apparaître sur le site.${PART[m].photos ? " Les photos ne s'envoient pas encore en ligne : garde-les, ce sera bientôt possible." : ""}`); hist();
+    ok(`Merci ! Ta contribution est arrivée${photosOk ? ` avec ${photosOk} photo${photosOk > 1 ? "s" : ""}` : ""}. Elle sera relue avant d'apparaître sur le site.${photosKo ? ` ${photosKo} photo${photosKo > 1 ? "s n'ont" : " n'a"} pas pu partir (format ou taille).` : ""}`); hist();
+    $("#x-photosApercu").innerHTML = "";
     $("#formPart").reset(); propPos = null; $("#x-pseudo").value = pseudo; rendrePart(); $("#partOk").hidden = false; return;
   }
   if (SITE.formulaire){
@@ -2148,14 +2160,16 @@ function avisVHtml(c){
   const avecReco = av.filter(a => a.reco === true || a.reco === false), recos = avecReco.filter(a => a.reco === true).length;
   const notes = av.filter(a => a.note), moy = notes.length ? notes.reduce((s,a) => s + (+a.note), 0) / notes.length : 0;
   const ph = id => c.photos.filter(p => photosDB.get(p)?.avisId === id);
+  // photos publiées en ligne (servies par le site, adresses /api/photo/publiees/…)
+  const enLigne = (x, auteur) => (x.enLigne || []).filter(u => /^\/api\/photo\/publiees\//.test(u)).map(u => `<a class="vig" href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="Photo de ${esc(auteur || "un randonneur")}" loading="lazy"></a>`).join("");
   const mois = d => d ? moisAnnee(d.length === 7 ? d + "-15" : d) : "";
   return `<div class="blk"><h4>Avis des randonneurs <span class="lc">${av.length ? `${av.length} avis${moy ? ` · ${fr1(moy)} / 5` : ""}${avecReco.length ? ` · ${recos} sur ${avecReco.length} recommandent` : ""}` : ""}</span></h4>
     ${av.map(a => `<div class="visite"><div class="visite-h"><strong>${esc(a.pseudo || "Un randonneur")}</strong><span>${recoHtml(a.reco)}${a.note ? `<span class="ress">★ ${a.note}</span>` : ""}</span></div>
       ${a.date ? `<div class="m">Passage en ${mois(a.date)}</div>` : ""}${a.texte ? `<p>${esc(a.texte)}</p>` : ""}
-      ${ph(a.id).length ? `<div class="galerie">${vignettes(ph(a.id))}</div>` : ""}
+      ${ph(a.id).length || (a.enLigne || []).length ? `<div class="galerie">${vignettes(ph(a.id))}${enLigne(a, a.pseudo)}</div>` : ""}
       <div class="act no-partage"><button class="linkbtn" type="button" data-avdel="${esc(a.id)}">Retirer cet avis</button></div></div>`).join("")}
     ${sg.length ? `<div class="sig-v"><div><b>Dernier signalement</b> · ${esc(sg[0].pseudo || "un randonneur")}${sg[0].date ? ", " + mois(sg[0].date) : ""}${sg[0].etat ? " · état " + esc(sg[0].etat.toLowerCase()) : ""}${(sg[0].pb||[]).length ? " · " + esc(sg[0].pb.join(", ").toLowerCase()) : ""}</div>${sg[0].texte ? `<p>${esc(sg[0].texte)}</p>` : ""}
-      ${ph(sg[0].id).length ? `<div class="galerie">${vignettes(ph(sg[0].id))}</div>` : ""}<button class="linkbtn no-partage" type="button" data-sigdel="${esc(sg[0].id)}">Retirer ce signalement</button></div>` : ""}
+      ${ph(sg[0].id).length || (sg[0].enLigne || []).length ? `<div class="galerie">${vignettes(ph(sg[0].id))}${enLigne(sg[0], sg[0].pseudo)}</div>` : ""}<button class="linkbtn no-partage" type="button" data-sigdel="${esc(sg[0].id)}">Retirer ce signalement</button></div>` : ""}
   </div>`;
 }
 async function retirerContribFiche(c, champ, id){
@@ -2228,6 +2242,22 @@ function rangDe(etats){
    Le serveur (worker/index.js) répond sous /api/. S'il ne répond pas, ou que les comptes ne sont pas ouverts,
    tout reste comme avant : le carnet vit dans ce navigateur. */
 let compte = {ouvert:false, moi:null, pret:false};
+/* Photo réduite (1 600 px au plus) et réenregistrée en JPEG : les métadonnées (GPS, appareil) disparaissent */
+async function reduirePhoto(f){
+  const MAX = 1600;
+  let img;
+  try { img = await createImageBitmap(f, {imageOrientation: "from-image"}); }
+  catch(e){ img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = URL.createObjectURL(f); }); }
+  const k = Math.min(1, MAX / Math.max(img.width, img.height)), c = document.createElement("canvas");
+  c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  return await new Promise(ok => c.toBlob(ok, "image/jpeg", .82));
+}
+$("#x-photos").addEventListener("change", e => {
+  const l = [...e.target.files];
+  if (l.length > 4) toast("4 photos au plus : on garde les 4 premières");
+  $("#x-photosApercu").innerHTML = l.slice(0, 4).map(f => `<span class="vig"><img src="${URL.createObjectURL(f)}" alt=""></span>`).join("");
+});
 async function api(chemin, opts = {}){
   const r = await fetch(chemin, {credentials:"same-origin", ...opts, headers:{"Content-Type":"application/json", ...(opts.headers || {})}});
   const d = await r.json().catch(() => ({}));
@@ -2237,7 +2267,7 @@ async function chargerCompte(){
   if (!modePartage || location.protocol === "file:") { compte.pret = true; return; }
   try {
     const r = await api("/api/moi");
-    compte = {ouvert: !!r.d.ouvert, moi: r.d.compte || null, pret: true};
+    compte = {ouvert: !!r.d.ouvert, photos: !!r.d.photos, moi: r.d.compte || null, pret: true};
     if (compte.moi) await fusionnerCarnet();
     if (compte.ouvert && modePartage) integrerPubliees((await api("/api/publiees")).d.contributions || []);
   } catch(e){ compte = {ouvert:false, moi:null, pret:true}; }
@@ -2252,9 +2282,9 @@ function integrerPubliees(l){
   let n = 0;
   for (const x of l){
     const cab = cabanes.find(c => c.id === x.cabId); if (!cab) continue;
-    if (x.t === "avis" && !cab.avisV.some(a => a.id === x.id)){ cab.avisV.push({id:x.id, pseudo:x.pseudo, date:x.date, note:+x.note || 0, reco:x.reco ?? null, texte:x.texte || ""}); n++; }
+    if (x.t === "avis" && !cab.avisV.some(a => a.id === x.id)){ cab.avisV.push({id:x.id, pseudo:x.pseudo, date:x.date, note:+x.note || 0, reco:x.reco ?? null, texte:x.texte || "", enLigne: x.photos || []}); n++; }
     if (x.t === "sig" && !cab.sigV.some(a => a.id === x.id)){
-      cab.sigV.push({id:x.id, pseudo:x.pseudo, date:x.date, etat:x.etat || "", pb:x.pb || [], texte:x.texte || ""}); n++;
+      cab.sigV.push({id:x.id, pseudo:x.pseudo, date:x.date, etat:x.etat || "", pb:x.pb || [], texte:x.texte || "", enLigne: x.photos || []}); n++;
       const dEtat = etatConstate(cab);
       if (x.etat && ETAT_VERS_FICHE[x.etat] && (!dEtat || x.date + "-15" >= dEtat)) cab.etat = ETAT_VERS_FICHE[x.etat];
     }
@@ -2308,6 +2338,7 @@ async function chargerModeration(){
     const direct = ["avis", "sig"].includes(x.t);
     return `<article class="mod carte-box" data-mod="${x.id}"><div class="mod-h"><b>${esc(TYPES_MOD[x.t] || x.t)}</b>${nomCab ? ` · ${esc(nomCab)}` : ""}<span class="hint">par ${esc(x.pseudo)}, ${new Date(x.cree).toLocaleDateString("fr-FR")}</span></div>
       ${details ? `<p class="hint">${esc(details)}</p>` : ""}${x.texte ? `<p>${esc(x.texte)}</p>` : ""}
+      ${(x.photos || []).length ? `<div class="galerie">${x.photos.filter(k => /^attente\//.test(k)).map(k => `<a class="vig" href="/api/photo/${esc(k)}" target="_blank" rel="noopener"><img src="/api/photo/${esc(k)}" alt="Photo jointe" loading="lazy"></a>`).join("")}</div><p class="hint">Les photos sont publiées avec le message, ou effacées s'il est refusé.</p>` : ""}
       <div class="envoi">${direct ? `<button class="btn primary" type="button" data-dec="publier">Publier</button>`
         : `<button class="btn ghost" type="button" data-code>Copier le code pour mon carnet</button><button class="btn primary" type="button" data-dec="publier">Marquer comme traitée</button>`}
         <button class="btn ghost danger" type="button" data-dec="refuser">Refuser</button></div></article>`;

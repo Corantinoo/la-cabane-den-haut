@@ -7,6 +7,9 @@
    - variable GOOGLE_CLIENT_ID et secret GOOGLE_CLIENT_SECRET (identifiants OAuth Google, type « Application Web »).
    Sans ces réglages, le site marche comme avant et /api/ répond que les comptes ne sont pas encore ouverts.
 
+   Photos (facultatif) : liaison R2 « PHOTOS » vers le stockage cabanes-photos. Une photo jointe à une contribution reste
+   privée (visible de la seule modération) tant qu'elle n'est pas publiée ; refusée, elle est effacée.
+
    Données personnelles gardées : l'identifiant Google (sub), l'e-mail (jamais affiché, sert à te joindre et à
    supprimer le compte), le pseudo choisi et le carnet (pseudo, titre, médailles, favoris). Rien d'autre. */
 
@@ -44,6 +47,9 @@ const SCHEMA = [
 const TYPES_CONTRIB = ["avis", "sig", "corr", "prop", "culture"];
 const PUBLIABLES = ["avis", "sig"];     // les autres se traitent dans le carnet de Corantin
 const PAR_JOUR_MAX = 20;
+const PHOTOS_MAX = 4;                       // par contribution
+const PHOTO_OCTETS_MAX = 2_500_000;         // le navigateur les réduit à ~1 600 px avant l'envoi
+const PHOTO_TYPES = { "image/jpeg": "jpg", "image/webp": "webp" };
 
 export default {
   async fetch(req, env) {
@@ -70,7 +76,7 @@ async function api(req, env, url) {
 
   if (p === "/api/moi" && req.method === "GET") {
     const c = await compteConnecte(req, env);
-    return json({ ouvert: true, compte: c ? publicDe(c, env) : null });
+    return json({ ouvert: true, photos: !!env.PHOTOS, compte: c ? publicDe(c, env) : null });
   }
   if (p === "/api/connexion/google" && req.method === "GET") return debutGoogle(url, env);
   if (p === "/api/connexion/google/retour" && req.method === "GET") return retourGoogle(req, url, env);
@@ -108,7 +114,39 @@ async function api(req, env, url) {
     if (n.n >= PAR_JOUR_MAX) return json({ erreur: "Tu as beaucoup contribué aujourd'hui : réessaie demain." }, 429);
     await env.DB.prepare("INSERT INTO contributions (compte_id, type, cabane_id, pseudo, contenu, cree) VALUES (?, ?, ?, ?, ?, ?)")
       .bind(c.id, x.t, x.cabId || "", x.pseudo, JSON.stringify(x), maintenant()).run();
-    return json({ ok: true });
+    const id = (await env.DB.prepare("SELECT MAX(id) AS id FROM contributions WHERE compte_id = ?").bind(c.id).first()).id;
+    return json({ ok: true, id });
+  }
+  /* Photo jointe à une contribution encore en attente, par son auteur */
+  const ph = p.match(/^\/api\/contributions\/(\d+)\/photos$/);
+  if (ph && req.method === "POST") {
+    if (!env.PHOTOS) return json({ erreur: "Les photos ne sont pas encore ouvertes." }, 503);
+    const c = await compteConnecte(req, env);
+    if (!c) return json({ erreur: "Connecte-toi d'abord." }, 401);
+    const row = await env.DB.prepare("SELECT id, contenu FROM contributions WHERE id = ? AND compte_id = ? AND statut = 'attente'").bind(+ph[1], c.id).first();
+    if (!row) return json({ erreur: "Contribution introuvable." }, 404);
+    const type = (req.headers.get("Content-Type") || "").split(";")[0].trim(), ext = PHOTO_TYPES[type];
+    if (!ext) return json({ erreur: "Format de photo non accepté (JPEG ou WebP)." }, 415);
+    const corps = await req.arrayBuffer();
+    if (!corps.byteLength || corps.byteLength > PHOTO_OCTETS_MAX) return json({ erreur: "Photo trop lourde." }, 413);
+    if (!signatureImage(new Uint8Array(corps), ext)) return json({ erreur: "Ce fichier n'est pas une photo." }, 415);
+    const x = JSON.parse(row.contenu); x.photos = Array.isArray(x.photos) ? x.photos : [];
+    if (x.photos.length >= PHOTOS_MAX) return json({ erreur: `${PHOTOS_MAX} photos au plus par message.` }, 413);
+    const cle = `attente/${row.id}/${aleatoire(9)}.${ext}`;
+    await env.PHOTOS.put(cle, corps, { httpMetadata: { contentType: type } });
+    x.photos.push(cle);
+    await env.DB.prepare("UPDATE contributions SET contenu = ? WHERE id = ?").bind(JSON.stringify(x), row.id).run();
+    return json({ ok: true, n: x.photos.length });
+  }
+  /* Lire une photo : publiée = pour tous ; en attente = modération seulement */
+  const lire = p.match(/^\/api\/photo\/((?:attente|publiees)\/\d+\/[\w-]+\.(?:jpg|webp))$/);
+  if (lire && req.method === "GET") {
+    if (!env.PHOTOS) return json({ erreur: "Photos indisponibles." }, 404);
+    if (lire[1].startsWith("attente/") && !estAdmin(await compteConnecte(req, env), env)) return json({ erreur: "Réservé à la modération." }, 403);
+    const o = await env.PHOTOS.get(lire[1]);
+    if (!o) return json({ erreur: "Photo introuvable." }, 404);
+    return new Response(o.body, { headers: { "Content-Type": o.httpMetadata?.contentType || "image/jpeg",
+      "Cache-Control": lire[1].startsWith("publiees/") ? "public, max-age=604800, immutable" : "private, no-store", "X-Content-Type-Options": "nosniff" } });
   }
   if (p === "/api/publiees" && req.method === "GET") {
     const r = await env.DB.prepare("SELECT id, type, contenu, decide FROM contributions WHERE statut = 'publiee' ORDER BY id").all();
@@ -126,11 +164,21 @@ async function api(req, env, url) {
     const c = await compteConnecte(req, env);
     if (!estAdmin(c, env)) return json({ erreur: "Réservé à la modération." }, 403);
     let d; try { d = await req.json(); } catch { d = {}; }
-    const row = await env.DB.prepare("SELECT type FROM contributions WHERE id = ? AND statut = 'attente'").bind(+mod[1]).first();
+    const row = await env.DB.prepare("SELECT type, contenu FROM contributions WHERE id = ? AND statut = 'attente'").bind(+mod[1]).first();
     if (!row) return json({ erreur: "Déjà traitée ou introuvable." }, 404);
     const statut = d.decision === "publier" ? (PUBLIABLES.includes(row.type) ? "publiee" : "traitee") : d.decision === "refuser" ? "refusee" : null;
     if (!statut) return json({ erreur: "Décision inconnue." }, 400);
-    await env.DB.prepare("UPDATE contributions SET statut = ?, decide = ? WHERE id = ?").bind(statut, maintenant(), +mod[1]).run();
+    // les photos suivent la décision : publiées avec l'avis, effacées sinon
+    const x = JSON.parse(row.contenu), avant = Array.isArray(x.photos) ? x.photos : [];
+    if (avant.length && env.PHOTOS){
+      const apres = [];
+      for (const cle of avant){
+        if (statut === "publiee"){ const o = await env.PHOTOS.get(cle); if (o){ const n = cle.replace(/^attente\//, "publiees/"); await env.PHOTOS.put(n, await o.arrayBuffer(), { httpMetadata: o.httpMetadata }); apres.push(n); } }
+        await env.PHOTOS.delete(cle);
+      }
+      x.photos = apres;
+    }
+    await env.DB.prepare("UPDATE contributions SET statut = ?, decide = ?, contenu = ? WHERE id = ?").bind(statut, maintenant(), JSON.stringify(x), +mod[1]).run();
     return json({ ok: true, statut });
   }
   if (p === "/api/compte" && req.method === "DELETE") {
@@ -261,9 +309,15 @@ function nettoyerContrib(d) {
 }
 /* Ce que le site public montre d'une contribution publiée : jamais le compte, seulement le pseudo */
 function publiable(id, x) {
-  if (x.t === "avis") return { id: "w" + id, t: "avis", cabId: x.cabId, pseudo: x.pseudo, date: (x.date || x.envoye).slice(0, 7), note: x.note || 0, reco: x.reco ?? null, texte: x.texte };
-  if (x.t === "sig") return { id: "w" + id, t: "sig", cabId: x.cabId, pseudo: x.pseudo, date: (x.date || x.envoye).slice(0, 7), etat: x.etat || "", pb: x.pb || [], texte: x.texte };
+  const photos = (Array.isArray(x.photos) ? x.photos : []).filter(k => k.startsWith("publiees/")).map(k => "/api/photo/" + k);
+  if (x.t === "avis") return { id: "w" + id, t: "avis", cabId: x.cabId, pseudo: x.pseudo, date: (x.date || x.envoye).slice(0, 7), note: x.note || 0, reco: x.reco ?? null, texte: x.texte, photos };
+  if (x.t === "sig") return { id: "w" + id, t: "sig", cabId: x.cabId, pseudo: x.pseudo, date: (x.date || x.envoye).slice(0, 7), etat: x.etat || "", pb: x.pb || [], texte: x.texte, photos };
   return null;
+}
+/* Les premiers octets disent si c'est vraiment une image JPEG ou WebP */
+function signatureImage(o, ext) {
+  if (ext === "jpg") return o[0] === 0xFF && o[1] === 0xD8 && o[2] === 0xFF;
+  return o.length > 12 && String.fromCharCode(...o.slice(0, 4)) === "RIFF" && String.fromCharCode(...o.slice(8, 12)) === "WEBP";
 }
 const jeton = req => lireCookie(req, COOKIE);
 function lireCookie(req, nom) {

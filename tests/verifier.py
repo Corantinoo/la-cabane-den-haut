@@ -7,7 +7,7 @@ Ouvre le site dans un vrai navigateur (Playwright + Chromium), sans réseau ext�
 (fonds de carte, météo et refuges.info sont bloqués), et échoue s'il y a la moindre erreur.
 Les captures d'écran vont dans tests/captures/ pour vérifier l'apparence à l'œil.
 """
-import asyncio, functools, http.server, json, pathlib, sys, threading
+import asyncio, base64, functools, http.server, json, pathlib, sys, threading
 from playwright.async_api import async_playwright
 
 RACINE = pathlib.Path(__file__).resolve().parent.parent
@@ -207,15 +207,19 @@ async def main():
         recus = []
         async def api_mod(route):
             u, req = route.request.url, route.request
+            if "/api/photo/" in u:   # une petite image pour les vignettes
+                return await route.fulfill(status=200, content_type="image/png", body=base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mN8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg=="))
             if req.method == "POST":
-                recus.append((u.split("/api/")[1], req.post_data_json))
-                corps = {"ok": True}
+                if "/photos" in u:
+                    recus.append((u.split("/api/")[1], req.headers.get("content-type"))); corps = {"ok": True, "n": 1}
+                else:
+                    recus.append((u.split("/api/")[1], req.post_data_json)); corps = {"ok": True, "id": 42}
             elif u.endswith("/api/moi"):
-                corps = {"ouvert": True, "compte": {"pseudo": "Coco", "role": "moderation", "emailMasque": "co•••@example.com"}}
+                corps = {"ouvert": True, "photos": True, "compte": {"pseudo": "Coco", "role": "moderation", "emailMasque": "co•••@example.com"}}
             elif u.endswith("/api/publiees"):
-                corps = {"contributions": [{"id": "w1", "t": "avis", "cabId": "xl-lhurs", "pseudo": "Léa", "date": "2026-08", "note": 4, "reco": True, "texte": "Très belle nuit."}]}
+                corps = {"contributions": [{"id": "w1", "t": "avis", "cabId": "xl-lhurs", "pseudo": "Léa", "date": "2026-08", "note": 4, "reco": True, "texte": "Très belle nuit.", "photos": ["/api/photo/publiees/1/abc.jpg"]}]}
             elif u.endswith("/api/moderation"):
-                corps = {"attente": [{"id": 7, "t": "avis", "cabId": "xl-lhurs", "pseudo": "Max", "date": "2026-09", "note": 5, "texte": "Super.", "cree": 1765000000000}]}
+                corps = {"attente": [{"id": 7, "t": "avis", "cabId": "xl-lhurs", "pseudo": "Max", "date": "2026-09", "note": 5, "texte": "Super.", "cree": 1765000000000, "photos": ["attente/7/xyz.jpg"]}]}
             else:
                 corps = {"carnet": None}
             await route.fulfill(status=200, content_type="application/json", body=json.dumps(corps))
@@ -228,13 +232,26 @@ async def main():
             await pg.click("[data-bv=ok]")
         txt = await pg.evaluate("document.body.innerText")
         ok("Léa" in txt and "2 avis" in txt, "un avis validé en ligne s'affiche sur la fiche et compte dans la note")
+        ok(await pg.locator("#detail img[src='/api/photo/publiees/1/abc.jpg']").count() == 1, "la photo d'un avis publié s'affiche sur la fiche")
         await pg.goto(base + "index.html#profil")
         await pg.wait_for_timeout(900)
         ok(await pg.is_visible("#modListe [data-mod='7']"), "la modératrice voit la contribution en attente dans Mon carnet")
+        ok(await pg.locator("#modListe [data-mod='7'] img[src='/api/photo/attente/7/xyz.jpg']").count() == 1, "les photos jointes s'affichent dans la file de modération")
         await pg.click("#modListe [data-mod='7'] [data-dec=publier]")
         await pg.wait_for_timeout(600)
         ok(any(r[0] == "moderation/7" and r[1] == {"decision": "publier"} for r in recus), "« Publier » envoie la décision au serveur")
         await pg.screenshot(path=str(CAPT / "bureau-moderation.png"), full_page=False)
+        # envoyer un avis avec une photo : réduite dans le navigateur puis envoyée en JPEG
+        await pg.goto(base + "index.html#participer"); await pg.wait_for_timeout(700)
+        await pg.click(".tabs2 [data-pm=avis]"); await pg.wait_for_timeout(300)
+        ok(await pg.is_visible("#x-photosEnLigne"), "connecté, on peut joindre des photos à son avis")
+        png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mN8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==")
+        await pg.set_input_files("#x-photos", files=[{"name": "cabane.png", "mimeType": "image/png", "buffer": png}])
+        await pg.fill("#s-cab", "Cabane de Lhurs"); await pg.fill("#x-texte", "Belle nuit, poêle qui tire bien.")
+        await pg.fill("#x-pseudo", "Coco"); await pg.check("#x-ok"); await pg.click("#partEnvoyer"); await pg.wait_for_timeout(1500)
+        envoi_photo = [r for r in recus if r[0] == "contributions/42/photos"]
+        ok(len(envoi_photo) == 1 and envoi_photo[0][1] == "image/jpeg", f"la photo part après l'avis, réenregistrée en JPEG {envoi_photo}")
+        ok("avec 1 photo" in await pg.evaluate("document.getElementById('partOk').textContent"), "le message de confirmation compte la photo envoyée")
         ok(not errs, "aucune erreur JavaScript" + (f" : {errs[:3]}" if errs else ""))
         await ctx.close()
         print("Écran d'accueil (panorama 3D)")
