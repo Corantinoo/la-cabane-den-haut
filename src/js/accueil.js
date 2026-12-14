@@ -190,11 +190,28 @@ function projeter(vp, u, v, z){ const x = u, y = z, w = -v; const X = vp[0]*x+vp
 /* ---------- Caméra : elle longe la chaîne ---------- */
 const U_MIN = 62, U_MAX = 392, RECUL = 72, ALT_CAM = 1.7, VISEE = -.9;
 const cam = {u: 222, cible: 222, auto: true, dir: -1, vitesse: 0, repos: 0, pause: false};
+/* Côté d'où l'on regarde : 1 = depuis la France (vers le sud), -1 = depuis l'Espagne (vers le nord).
+   Le survol fait passer la caméra par-dessus les crêtes en piquant vers elles et en pivotant d'un demi-tour. */
+const SURVOL = 3600;
+const altCote = c => ALT_CAM + (c < 0 ? .9 : 0);   // côté espagnol, les sierras du premier plan sont plus hautes : on monte un peu
+let cote = 1, survol = null;   // survol : la cabane sous le pointeur
 function camera(t){
   const intro = reduit ? 1 : easeOut((t - 200) / 3200);
   const k = reduit || !plongee ? 0 : easeInOut((performance.now() - plongee) / 1400);   // plongée : on s'approche des crêtes en piquant vers elles
-  const u = cam.u, v = creteEn(u) + RECUL * (1 - .8 * k), z = (ALT_CAM + (1 - intro) * 1.4 + k * 4) * EXAG;
-  const oeil = [u, z, -v], visee = [u, z - Math.tan(((W < 720 ? VISEE - 4 : VISEE) + (1-intro)*1.2 + k * 26) * rad) * RECUL, -(creteEn(u) - 2)];
+  const u = cam.u, cr = creteEn(u), viseeBase = (W < 720 ? VISEE - 4 : VISEE) + (1-intro)*1.2 + k * 26;
+  let oeil, visee, v, z;
+  if (survolEnCours){
+    const s = easeInOut((performance.now() - survolEnCours.debut) / SURVOL), a = Math.PI * s, de = survolEnCours.de;
+    v = cr + de * RECUL * Math.cos(a);                              // on passe d'un versant à l'autre
+    z = (altCote(de) + (altCote(-de) - altCote(de)) * s + 7.5 * Math.sin(a)) * EXAG;   // en montant bien au-dessus des sommets
+    const pique = (viseeBase + 72 * Math.sin(a)) * rad;             // on regarde de plus en plus vers le bas, puis on se redresse
+    const hu = Math.sin(a), hv = -de * Math.cos(a);                 // et on pivote d'un demi-tour
+    oeil = [u, z, -v]; visee = [u + hu * Math.cos(pique) * 10, z - Math.sin(pique) * 10, -(v + hv * Math.cos(pique) * 10)];
+    if (s >= 1){ cote = -de; survolEnCours = null; ACC.classList.toggle("espagne", cote < 0); majCote(); }
+  } else {
+    v = cr + cote * RECUL * (1 - .8 * k); z = (altCote(cote) + (1 - intro) * 1.4 + k * 4) * EXAG;
+    oeil = [u, z, -v]; visee = [u, z - Math.tan(viseeBase * rad) * RECUL, -(cr - 2 * cote)];
+  }
   const asp = W / H, fovH = champ() * rad, fovY = 2 * Math.atan(Math.tan(fovH / 2) / asp);
   return {oeil, vp: mul(perspective(fovY, asp, .3, 300), regard(oeil, visee)), pos: [u, v, z], intro};
 }
@@ -340,7 +357,7 @@ function voit(C, r){   // la ligne de vue caméra → repère passe-t-elle au-de
   return true;
 }
 const RANG = ["Aneto","Vignemale","Pic du Midi d'Ossau","Canigou","Mont Perdu","Pica d'Estats","Pic du Midi de Bigorre","Balaïtous","Pic d'Anie","La Rhune","Carlit","Mont Valier","Posets","Puigmal","Néouvielle","Pic d'Orhy","Comapedrosa"];
-let survol = null, zonesTexte = [], etiquettes = [];
+let survolEnCours = null, zonesTexte = [], etiquettes = [];
 /* Zones à ne pas recouvrir : la place réellement occupée par le texte et les boutons (pas toute la largeur de leur bloc) */
 function mesurerTextes(){
   const zones = [], base = ACC.getBoundingClientRect();
@@ -401,31 +418,51 @@ sur.addEventListener("click", () => { if (survol) entrer(survol.id); });
 sur.addEventListener("pointerdown", e => { glisse = {x: e.clientX, u: cam.cible}; cam.auto = false; sur.setPointerCapture(e.pointerId); });
 sur.addEventListener("pointerup", () => { glisse = null; cam.repos = performance.now(); });
 sur.addEventListener("pointermove", e => {
-  if (glisse){ cam.cible = Math.max(U_MIN, Math.min(U_MAX, glisse.u + (e.clientX - glisse.x) * 70 / W)); cam.repos = performance.now(); }  // glisser vers la droite = aller vers l'est (à gauche)
+  if (glisse){ cam.cible = Math.max(U_MIN, Math.min(U_MAX, glisse.u + cote * (e.clientX - glisse.x) * 70 / W)); cam.repos = performance.now(); }  // glisser vers la droite = aller vers l'est (à gauche)
   let best = null, dmin = 14; for (const r of reperes){ if (r.type !== "cabane" || r.x == null) continue; const dd = Math.hypot(r.x - e.clientX, r.y - e.clientY); if (dd < dmin){ dmin = dd; best = r; } }
   survol = best; sur.style.cursor = best ? "pointer" : glisse ? "grabbing" : "grab";
   const b = document.getElementById("acBulle");
   if (best){ b.hidden = false; b.innerHTML = `<b>${esc(best.nom)}</b><span>${Math.round(best.alt).toLocaleString("fr-FR")} m · ${best.statut === "faite" ? "testée" : "non testée"} · clique pour ouvrir</span>`; b.style.left = best.x + "px"; b.style.top = (best.y - 14) + "px"; } else b.hidden = true;
 });
 ACC.addEventListener("wheel", e => { cam.auto = false; cam.repos = performance.now(); cam.vitesse -= (e.deltaX || e.deltaY) * .012; }, {passive: true});
-ACC.addEventListener("keydown", e => { if (e.key === "Escape") return entrer(); if (e.key === "ArrowLeft" || e.key === "ArrowRight"){ cam.auto = false; cam.repos = performance.now(); cam.cible = Math.max(U_MIN, Math.min(U_MAX, cam.cible + (e.key === "ArrowLeft" ? 12 : -12))); } });
+ACC.addEventListener("keydown", e => { if (e.key === "Escape") return entrer(); if (e.key === "ArrowLeft" || e.key === "ArrowRight"){ cam.auto = false; cam.repos = performance.now(); cam.cible = Math.max(U_MIN, Math.min(U_MAX, cam.cible + cote * (e.key === "ArrowLeft" ? 12 : -12))); } });
 
 const REGIONS = [[0,"Pays basque"],[95,"Béarn"],[138,"Bigorre"],[200,"Comminges"],[242,"Couserans"],[268,"Ariège"],[312,"Cerdagne et Capcir"],[350,"Canigou et Roussillon"]];
 function frise(){
   const f = document.getElementById("acFrise"), c = f.querySelector("canvas"), x = c.getContext("2d"), w = c.clientWidth, h = c.clientHeight;
   c.width = w * dpr; c.height = h * dpr; x.setTransform(dpr,0,0,dpr,0,0);
   x.clearRect(0, 0, w, h); x.beginPath(); x.moveTo(0, h);
-  for (const [u, , a] of crete) x.lineTo((1 - u / Rp.L) * w, h - 2 - a / 3500 * (h - 6));
+  const fx = u => cote > 0 ? 1 - u / Rp.L : u / Rp.L;   // depuis l'Espagne, l'Atlantique est à gauche
+  for (const [u, , a] of crete) x.lineTo(fx(u) * w, h - 2 - a / 3500 * (h - 6));
   x.lineTo(0, h); x.lineTo(w, h); x.closePath(); x.fillStyle = "rgba(35,57,45,.85)"; x.fill();
   const fen = f.querySelector(".fenetre"), demi = Math.tan(champ() * rad / 2) * RECUL;   // ce qu'on voit au niveau des crêtes
-  const maj = () => { fen.style.left = ((1 - (cam.u + demi) / Rp.L) * 100) + "%"; fen.style.width = (2 * demi / Rp.L * 100) + "%";
+  const maj = () => { fen.style.left = (Math.min(fx(cam.u + demi), fx(cam.u - demi)) * 100) + "%"; fen.style.width = (2 * demi / Rp.L * 100) + "%";
     const r = REGIONS.filter(([u]) => cam.u >= u).pop(); document.getElementById("acRegion").textContent = r ? r[1] : ""; };
-  const viser = e => { const b = c.getBoundingClientRect(), k = (e.clientX - b.left) / b.width; cam.cible = Math.max(U_MIN, Math.min(U_MAX, (1 - k) * Rp.L)); cam.auto = false; cam.repos = performance.now(); };
+  const viser = e => { const b = c.getBoundingClientRect(), k = (e.clientX - b.left) / b.width; cam.cible = Math.max(U_MIN, Math.min(U_MAX, (cote > 0 ? 1 - k : k) * Rp.L)); cam.auto = false; cam.repos = performance.now(); };
   let tient = false; c.onpointerdown = e => { tient = true; c.setPointerCapture(e.pointerId); viser(e); }; c.onpointermove = e => { if (tient) viser(e); }; c.onpointerup = () => { tient = false; };
-  document.getElementById("acEst").onclick = () => { cam.auto = false; cam.repos = performance.now(); cam.cible = Math.min(U_MAX, cam.cible + 40); };
-  document.getElementById("acOuest").onclick = () => { cam.auto = false; cam.repos = performance.now(); cam.cible = Math.max(U_MIN, cam.cible - 40); };
+  // flèche de gauche : vers ce qui est à gauche à l'écran (la Méditerranée depuis la France, l'Atlantique depuis l'Espagne)
+  document.getElementById("acEst").onclick = () => { cam.auto = false; cam.repos = performance.now(); cam.cible = Math.max(U_MIN, Math.min(U_MAX, cam.cible + 40 * cote)); };
+  document.getElementById("acOuest").onclick = () => { cam.auto = false; cam.repos = performance.now(); cam.cible = Math.max(U_MIN, Math.min(U_MAX, cam.cible - 40 * cote)); };
   const bp = document.getElementById("acPause"); bp.onclick = () => { cam.pause = !cam.pause; cam.auto = !cam.pause; bp.setAttribute("aria-pressed", cam.pause); bp.setAttribute("aria-label", cam.pause ? "Reprendre le défilement" : "Mettre le défilement en pause"); bp.innerHTML = cam.pause ? "&#9654;" : "&#10074;&#10074;"; };
   return maj;
+}
+
+/* Passer de l'autre côté de la chaîne */
+function basculer(){
+  if (survolEnCours || plongee) return;
+  cam.pause = true; cam.auto = false;
+  if (reduit){ cote = -cote; ACC.classList.toggle("espagne", cote < 0); majCote(); cam.pause = false; return; }
+  survolEnCours = {debut: performance.now(), de: cote};
+  ACC.classList.add("survol");
+  setTimeout(() => { ACC.classList.remove("survol"); cam.pause = false; cam.auto = true; cam.repos = performance.now(); }, SURVOL + 50);
+}
+function majCote(){
+  const es = cote < 0, [g, d] = es ? ["Atlantique", "Méditerranée"] : ["Méditerranée", "Atlantique"];
+  ACC.querySelectorAll("[data-cote]").forEach(b => b.setAttribute("aria-pressed", +b.dataset.cote === cote));
+  const bas = document.querySelectorAll("#acFrise .bas span"); bas[0].textContent = g; bas[2].textContent = d;
+  document.getElementById("acEst").setAttribute("aria-label", `Longer la chaîne vers ${g === "Atlantique" ? "l'Atlantique" : "la Méditerranée"}`);
+  document.getElementById("acOuest").setAttribute("aria-label", `Longer la chaîne vers ${d === "Atlantique" ? "l'Atlantique" : "la Méditerranée"}`);
+  majFrise = frise();
 }
 
 /* ---------- Boucle ---------- */
@@ -494,6 +531,8 @@ window.Accueil = {
   rejouer: () => { t0 = performance.now(); },
   texteHeure,
   entrer: () => entrer(),
+  basculer,
+  cote: () => cote,
   sommetsLegendes: () => etiquettes.map(e => e.nom),
   ouvert: () => !fini,
 };
@@ -504,6 +543,7 @@ function demarrer(){
   document.getElementById("acEntrer").onclick = () => entrer();
   document.getElementById("acCulture").onclick = () => entrer(null, "culture");
   ACC.querySelectorAll("[data-moment]").forEach(b => b.onclick = () => choisirMoment(b.dataset.moment));
+  ACC.querySelectorAll("[data-cote]").forEach(b => b.onclick = () => { if (+b.dataset.cote !== cote) basculer(); });
   setTimeout(() => document.getElementById("acEntrer").focus({preventScroll: true}), 50);
   fetch("relief/relief.json").then(r => r.json()).then(m => {
     META = m; Rp = META.repere; KX = 111.32 * Math.cos(Rp.lat0); KY = 110.57; NX = META.largeur; NY = META.hauteur; det = Rp.e[0]*Rp.n[1] - Rp.e[1]*Rp.n[0];
