@@ -1,6 +1,6 @@
 # Où en est le projet (14 décembre 2026) — à lire en premier
 
-Le site s'appelle désormais **« les cabanes d'en haut »** (le dépôt garde son ancien nom `le-bon-toit`).
+Le site s'appelle désormais **« les cabanes d'en haut »** (dépôt GitHub : `Corantinoo/la-cabane-den-haut`, ex-`le-bon-toit`).
 En ligne, en bêta non indexée : https://lebontoit.corantin-drm.workers.dev (Cloudflare Workers + D1, voir `CLAUDE.md`).
 
 **Fait** : carte en écran principal (repères maisons, regroupement, 5 fonds), fiches avec données vérifiées et alertes
