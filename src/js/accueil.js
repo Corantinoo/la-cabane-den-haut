@@ -197,12 +197,12 @@ function mul(a, b){ const o = new Array(16).fill(0); for (let i=0;i<4;i++) for (
 function projeter(vp, u, v, z){ const x = u, y = z, w = -v; const X = vp[0]*x+vp[4]*y+vp[8]*w+vp[12], Y = vp[1]*x+vp[5]*y+vp[9]*w+vp[13], Wc = vp[3]*x+vp[7]*y+vp[11]*w+vp[15]; if (Wc <= 0) return null; return [(X/Wc*.5+.5)*W, (1-(Y/Wc*.5+.5))*H, Wc]; }
 
 /* ---------- Caméra : elle longe la chaîne ---------- */
-const U_MIN = 62, U_MAX = 392, RECUL = 72, ALT_CAM = 1.15, VISEE = -.6;
+const U_MIN = 62, U_MAX = 392, RECUL = 72, ALT_CAM = 1.7, VISEE = -.9;
 const cam = {u: 222, cible: 222, auto: true, dir: -1, vitesse: 0, repos: 0, pause: false};
 /* Côté d'où l'on regarde : 1 = depuis la France (vers le sud), -1 = depuis l'Espagne (vers le nord).
    Le survol fait passer la caméra par-dessus les crêtes en piquant vers elles et en pivotant d'un demi-tour. */
 const SURVOL = 3600;
-const altCote = c => ALT_CAM + (W < 720 ? .55 : 0) + (c < 0 ? .9 : 0);   // téléphone : un peu plus haut, la chaîne reste grande   // côté espagnol, les sierras du premier plan sont plus hautes : on monte un peu
+const altCote = c => ALT_CAM + (c < 0 ? .9 : 0);   // côté espagnol, les sierras du premier plan sont plus hautes : on monte un peu   // côté espagnol, les sierras du premier plan sont plus hautes : on monte un peu
 let cote = 1, survol = null;   // survol : la cabane sous le pointeur
 function camera(t){
   const intro = reduit ? 1 : easeOut((t - 200) / 3200);

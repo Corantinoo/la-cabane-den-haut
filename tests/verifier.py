@@ -275,6 +275,10 @@ async def main():
             ok(await pg.is_hidden("#accueil") and await pg.is_visible("#map"), f"{nom} : « Entrer sur la carte » plonge vers la carte")
             vu = await pg.evaluate("sessionStorage.getItem('cabanes-accueil-vu')")
             ok(vu == "1", f"{nom} : l'écran d'accueil n'est montré qu'une fois par session")
+            logo = ".rail-brand" if nom == "bureau" else ".brand-m"
+            if await pg.is_visible("#modalBienvenue"): await pg.click("[data-bv=ok]")
+            await pg.click(logo); await pg.wait_for_load_state("load"); await pg.wait_for_timeout(800)
+            ok(await pg.is_visible("#accueil"), f"{nom} : un clic sur le logo rouvre le panorama")
             ok(not errs, f"{nom} : aucune erreur JavaScript" + (f" : {errs[:3]}" if errs else ""))
             await ctx.close()
         ctx = await b.new_context(); await bloquer_exterieur(ctx, base, accueil=True)
