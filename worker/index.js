@@ -11,7 +11,7 @@
    privée (visible de la seule modération) tant qu'elle n'est pas publiée ; refusée, elle est effacée.
 
    Données personnelles gardées : l'identifiant Google (sub), l'e-mail (jamais affiché, sert à te joindre et à
-   supprimer le compte), le pseudo choisi et le carnet (pseudo, titre, médailles, favoris, tracés). Rien d'autre. */
+   supprimer le compte), le pseudo choisi et le carnet (pseudo, titre, photo de profil, médailles, favoris, tracés). Rien d'autre. */
 
 const SESSION_JOURS = 60;
 const TAILLE_CARNET_MAX = 400_000;   // octets : un carnet de profil tient en quelques Ko
@@ -370,7 +370,7 @@ function nettoyerCarnet(d) {
   for (const [k, v] of Object.entries(d.medailles || {}).slice(0, 100)) {
     if (!/^[a-z0-9]{1,30}$/.test(k)) continue;
     const niv = Math.max(0, Math.min(3, parseInt(v?.niv, 10) || 0));
-    if (niv) medailles[k] = { niv, date: /^\d{4}-\d{2}$/.test(v?.date || "") ? v.date : "" };
+    if (niv) medailles[k] = { niv, date: /^\d{4}(-\d{2})?$/.test(v?.date || "") ? v.date : "" };
   }
   const favoris = (Array.isArray(d.favoris) ? d.favoris : []).slice(0, 500).map(x => s(x, 60)).filter(x => /^[\w-]+$/.test(x));
   // tracés d'accès dessinés par le randonneur : nombres seulement, 30 tracés de 300 points au plus
@@ -383,7 +383,10 @@ function nettoyerCarnet(d) {
     etapes: (Array.isArray(t?.etapes) ? t.etapes : []).slice(0, 40).map(point).filter(Boolean).map(p => p.slice(0, 2)),
     pts: (Array.isArray(t?.pts) ? t.pts : []).slice(0, 300).map(point).filter(Boolean),
   })).filter(t => t.cab && t.pts.length > 1);
-  return { pseudo: s(d.pseudo, 40), titre: s(d.titre, 80), medailles, favoris, traces, maj: maintenant() };
+  // photo de profil : une petite image JPEG (256 px), rien d'autre
+  const photo = typeof d.photo === "string" && d.photo.length <= 120_000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(d.photo) ? d.photo : "";
+  const vitrine = (Array.isArray(d.vitrine) ? d.vitrine : []).map(x => s(x, 30)).filter(x => /^[a-z0-9]{1,30}$/.test(x)).slice(0, 3);
+  return { pseudo: s(d.pseudo, 40), titre: s(d.titre, 80), medailles, favoris, traces, photo, vitrine, maj: maintenant() };
 }
 
 /* On ne garde d'une contribution que les champs attendus, bornés */

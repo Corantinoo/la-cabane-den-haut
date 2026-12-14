@@ -2328,7 +2328,25 @@ let profil = {}; try { profil = JSON.parse(lsGet(KEY_PROFIL)) || {}; } catch(e){
 profil = {pseudo:"", titre:"", medailles:{}, ...profil};
 if (!profil.pseudo) profil.pseudo = lsGet(KEY_PSEUDO) || (modePartage ? "" : AUTEUR) || "";
 let historique = []; try { historique = JSON.parse(lsGet(KEY_HIST)) || []; } catch(e){}
-function majAvatar(){ const a = $("#railAvatar"); if (a) a.textContent = (profil.pseudo || "?").trim().charAt(0).toUpperCase() || "?"; }
+const initiale = () => (profil.pseudo || "?").trim().charAt(0).toUpperCase() || "?";
+const avatarHtml = () => /^data:image\/jpeg;base64,/.test(profil.photo || "") ? `<img src="${profil.photo}" alt="">` : esc(initiale());
+function majAvatar(){ const a = $("#railAvatar"); if (a){ a.innerHTML = avatarHtml(); a.classList.toggle("photo", !!profil.photo); } }
+/* Une image réduite en JPEG (data URL) : photo de profil carrée, souvenir de médaille. Les métadonnées (EXIF, position) disparaissent. */
+async function imageReduite(f, max, carre, q){
+  let img;
+  try { img = await createImageBitmap(f, {imageOrientation: "from-image"}); }
+  catch(e){ img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = URL.createObjectURL(f); }); }
+  const c = document.createElement("canvas"), x = c.getContext("2d");
+  if (carre){ const t = Math.min(img.width, img.height); c.width = c.height = Math.min(max, t); x.drawImage(img, (img.width - t)/2, (img.height - t)/2, t, t, 0, 0, c.width, c.height); }
+  else { const k = Math.min(1, max / Math.max(img.width, img.height)); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); x.drawImage(img, 0, 0, c.width, c.height); }
+  return c.toDataURL("image/jpeg", q);
+}
+/* Photos souvenirs des médailles : gardées dans ce navigateur seulement (elles ne partent ni sur le site ni dans le compte) */
+const KEY_SOUV = "cabanes-souvenirs-medailles";
+let souvenirs = {}; try { souvenirs = JSON.parse(lsGet(KEY_SOUV)) || {}; } catch(e){}
+const sauverSouvenirs = () => { try { localStorage.setItem(KEY_SOUV, JSON.stringify(souvenirs)); return true; } catch(e){ return false; } };
+const MOIS = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
+const fmtQuand = d => { const m = /^(\d{4})(?:-(\d{2}))?$/.exec(d || ""); return m ? (m[2] ? MOIS[+m[2] - 1] + " " : "") + m[1] : ""; };
 function sauverProfil(){ lsSet(KEY_PROFIL, JSON.stringify(profil)); if (profil.pseudo) lsSet(KEY_PSEUDO, profil.pseudo); majAvatar(); envoyerCarnet(); }
 function ajouterHist(x){ historique.unshift(x); historique = historique.slice(0, 300); lsSet(KEY_HIST, JSON.stringify(historique)); }
 /* Catalogue des médailles v2 (généré depuis le catalogue validé le 13/12/2026, voir docs du projet) */
@@ -2370,7 +2388,7 @@ const ROMAIN = ["", "I", "II", "III"];
 function etatMedaille(m, x){
   const auto = niveauAuto(m, x), dcl = m.contrib ? 0 : Math.min(profil.medailles[m.id]?.niv || 0, nbNiv(m));
   const niv = Math.max(auto, dcl), d = profil.medailles[m.id];
-  const src = niv ? (auto >= dcl ? (m.contrib ? "D'après tes contributions" : "D'après ton carnet") : `Déclarée${d?.date ? ", " + moisAnnee(d.date + "-15") : ""}`) : "À vivre";
+  const src = niv ? (auto >= dcl ? (m.contrib ? "D'après tes contributions" : "D'après ton carnet") : `Déclarée${d?.date ? ", " + fmtQuand(d.date) : ""}`) : "À vivre";
   return {ok: niv > 0, niv, auto, dcl, src};
 }
 /* Rang : la somme des niveaux (hors souvenirs), avec un peu de chaque famille pour monter haut */
@@ -2450,6 +2468,8 @@ async function fusionnerCarnet(){
   const c = r.d.carnet || {};
   if (!profil.pseudo && c.pseudo) profil.pseudo = c.pseudo;
   if (!profil.titre && c.titre) profil.titre = c.titre;
+  if (!profil.photo && c.photo) profil.photo = c.photo;
+  if (!(profil.vitrine || []).length && (c.vitrine || []).length) profil.vitrine = c.vitrine;
   for (const [k, v] of Object.entries(c.medailles || {})){ const l = profil.medailles[k]; if (!l || (v.niv || 0) > (l.niv || 0)) profil.medailles[k] = {...v}; }
   (c.favoris || []).forEach(id => favoris.add(id));
   for (const t of (c.traces || [])) if (t && t.cab && !traces.some(x => x.cab === t.cab)) traces.push(t);
@@ -2462,7 +2482,7 @@ function envoyerCarnet(tout_de_suite){
   try { if (!compte.moi) return; } catch(e){ return; }   /* appelée avant que les comptes soient chargés */
   clearTimeout(carnetTimer);
   carnetTimer = setTimeout(async () => {
-    const corps = JSON.stringify({pseudo:profil.pseudo, titre:profil.titre, medailles:profil.medailles, favoris:[...favoris], traces});
+    const corps = JSON.stringify({pseudo:profil.pseudo, titre:profil.titre, medailles:profil.medailles, favoris:[...favoris], traces, photo:profil.photo || "", vitrine:profil.vitrine || []});
     const r = await api("/api/carnet", {method:"PUT", body:corps}).catch(() => ({ok:false}));
     if (!r.ok) toast("Ton carnet n'a pas pu être enregistré en ligne. Il reste dans ce navigateur.");
   }, tout_de_suite ? 0 : 1200);
@@ -2615,16 +2635,20 @@ let medSel = null;
 function rendreProfil(){
   const x = contexteMed(), etats = MEDAILLES.map(m => [m, etatMedaille(m, x)]), nOk = etats.filter(([,e]) => e.ok).length, rg = rangDe(etats);
   const favs = cabanes.filter(c => favoris.has(c.id));
-  const init = (profil.pseudo || "?").trim().charAt(0).toUpperCase() || "?";
   if (!medSel) medSel = MEDAILLES[0].id;
+  profil.vitrine = (profil.vitrine || []).filter(id => etats.some(([m, e]) => m.id === id && e.ok)).slice(0, 3);
+  const vitrine = profil.vitrine.map(id => MEDAILLES.find(m => m.id === id));
+  const an = new Date().getFullYear(), dq = /^(\d{4})(?:-(\d{2}))?$/.exec(profil.medailles[medSel]?.date || "") || [];
   const [ms, es] = etats.find(([m]) => m.id === medSel);
   const TYPES_H = {prop:"Proposition", sig:"Signalement", avis:"Avis", corr:"Correction", culture:"Texte"};
   $("#profilCorps").innerHTML = `
     <section class="prof-h carte-box">
-      <span class="avatar-big" aria-hidden="true">${esc(init)}</span>
+      <div class="avatar-zone"><label class="avatar-big${profil.photo ? " photo" : ""}" for="pfPhoto" tabindex="0" title="Changer ma photo de profil" aria-label="Changer ma photo de profil">${avatarHtml()}<span class="avatar-edit" aria-hidden="true"><svg><use href="#i-photo"/></svg></span></label>
+        <input type="file" id="pfPhoto" accept="image/*" hidden>${profil.photo ? `<button class="linkbtn" type="button" id="pfPhotoX">Retirer la photo</button>` : ""}</div>
       <div class="prof-id">
         <div class="f"><label for="pfPseudo">Pseudo</label><input id="pfPseudo" value="${esc(profil.pseudo)}" placeholder="Ton pseudo" maxlength="40"></div>
         <div class="f"><label for="pfTitre">Titre affiché</label><select id="pfTitre"><option value="">Choisir un titre…</option>${TITRES.map(t => `<option${t === profil.titre ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></div>
+        <div class="vitrine" aria-label="Mes médailles épinglées">${[0,1,2].map(i => vitrine[i] ? `<button type="button" class="vit r-${vitrine[i].r} ok" data-med="${vitrine[i].id}" title="${esc(vitrine[i].nom)}"><span class="med-ic"><svg aria-hidden="true"><use href="#${vitrine[i].ic}"/></svg></span><small>${esc(vitrine[i].nom)}</small></button>` : `<span class="vit vide" title="Emplacement libre : épingle une médaille obtenue"><span class="med-ic"></span><small>À épingler</small></span>`).join("")}</div>
       </div>
       <dl class="prof-stats">
         <div><dt>Médailles</dt><dd>${nOk} <small>sur ${MEDAILLES.length}</small></dd></div>
@@ -2658,13 +2682,16 @@ function rendreProfil(){
         <span class="med-ic big r-${ms.r}${es.ok ? " ok" : ""}"><svg aria-hidden="true"><use href="#${ms.ic}"/></svg></span>
         <span class="kicker">${esc({commune:"Commune", rare:"Rare", legendaire:"Légendaire", souvenir:"Souvenir : ne compte pas pour le rang"}[ms.r])}</span>
         <h3>${esc(ms.nom)}</h3><p>${esc(ms.desc)}</p>
-        ${ms.niv.length ? `<ol class="niveaux">${ms.niv.map((n, i) => `<li class="${es.niv > i ? "fait" : ""}"><b>${ROMAIN[i + 1]}</b><span>${esc(n)}</span>${es.niv > i ? "<em>Fait</em>" : ""}</li>`).join("")}</ol>` : ""}
+        ${ms.contrib ? `<p class="hint">Elle monte toute seule avec tes contributions depuis le bouton Participer.</p>`
+          : `<div class="med-form"><div class="f"><label for="medNiv">${ms.niv.length > 1 ? "Niveau atteint" : "Vécue ?"}</label><select id="medNiv"><option value="0">${ms.niv.length > 1 ? "Aucun" : "Pas encore"}</option>${Array.from({length: nbNiv(ms)}, (_, i) => `<option value="${i + 1}"${es.dcl === i + 1 ? " selected" : ""}>${ms.niv.length > 1 ? "Niveau " + ROMAIN[i + 1] + " · " + esc(ms.niv[i]) : "Oui"}</option>`).join("")}</select></div>
+             <div class="f"><span class="lab">Quand ? <span class="lc">(facultatif)</span></span><div class="quand"><select id="medMois" aria-label="Mois"><option value="">Mois</option>${MOIS.map((m, i) => `<option value="${String(i+1).padStart(2,"0")}"${dq[2] === String(i+1).padStart(2,"0") ? " selected" : ""}>${m}</option>`).join("")}</select><select id="medAn" aria-label="Année"><option value="">Année</option>${Array.from({length: 61}, (_, i) => an - i).map(y => `<option${String(y) === dq[1] ? " selected" : ""}>${y}</option>`).join("")}</select></div></div>
+             <div class="f souv"><span class="lab">Photo souvenir <span class="lc">(facultatif, reste dans ce navigateur)</span></span>${souvenirs[ms.id] ? `<img class="souv-img" src="${souvenirs[ms.id]}" alt="Souvenir : ${esc(ms.nom)}"><button class="linkbtn" type="button" id="medSouvX">Retirer la photo</button>` : `<label class="btn sm ghost" for="medSouv" tabindex="0"><svg aria-hidden="true"><use href="#i-photo"/></svg>Ajouter une photo</label>`}<input type="file" id="medSouv" accept="image/*" hidden></div>
+             <div class="envoi"><button class="btn primary" type="button" id="medVecue">Enregistrer</button>${es.ok ? `<button class="btn ghost" type="button" id="medEpingle" aria-pressed="${profil.vitrine.includes(ms.id)}">${profil.vitrine.includes(ms.id) ? "Retirer de mon profil" : "Épingler sur mon profil"}</button>` : ""}</div>
+             <span class="hint">Déclarée sur l'honneur, sans classement entre randonneurs.</span></div>`}
+        ${ms.contrib && es.ok ? `<div class="envoi"><button class="btn ghost" type="button" id="medEpingle" aria-pressed="${profil.vitrine.includes(ms.id)}">${profil.vitrine.includes(ms.id) ? "Retirer de mon profil" : "Épingler sur mon profil"}</button></div>` : ""}
+        ${ms.niv.length ? `<details class="niv-det"><summary>Les niveaux</summary><ol class="niveaux">${ms.niv.map((n, i) => `<li class="${es.niv > i ? "fait" : ""}"><b>${ROMAIN[i + 1]}</b><span>${esc(n)}</span>${es.niv > i ? "<em>Fait</em>" : ""}</li>`).join("")}</ol></details>` : ""}
         ${ms.alerte ? `<p class="alerte">${esc(ms.alerte)} <button class="linkbtn" type="button" data-page="guide">Lire le guide</button></p>` : ""}
         <p class="hint">${esc(es.src)}</p>
-        ${ms.contrib ? `<p class="hint">Elle monte toute seule avec tes contributions depuis le bouton Participer.</p>`
-          : `<div class="row"><div class="f"><label for="medNiv">${ms.niv.length > 1 ? "Niveau atteint" : "Vécue ?"}</label><select id="medNiv"><option value="0">${ms.niv.length > 1 ? "Aucun" : "Pas encore"}</option>${Array.from({length: nbNiv(ms)}, (_, i) => `<option value="${i + 1}"${es.dcl === i + 1 ? " selected" : ""}>${ms.niv.length > 1 ? "Niveau " + ROMAIN[i + 1] + " · " + esc(ms.niv[i]) : "Oui"}</option>`).join("")}</select></div>
-             <div class="f"><label for="medDate">Quand ?</label><input id="medDate" type="month" value="${esc(profil.medailles[ms.id]?.date || "")}"></div></div>
-             <button class="btn primary" type="button" id="medVecue">Enregistrer</button><span class="hint">Déclarée sur l'honneur, sans classement entre randonneurs.</span>`}
       </aside>
     </div>
     <section class="prof-sec"><h2>Mes favoris</h2>${favs.length ? `<div class="fav-l">${favs.map(c => `<button type="button" class="fav" data-fav="${esc(c.id)}"><b>${esc(c.nom)}</b><small>${esc(c.type)}${c.alt != null ? " · " + fmtAlt(c.alt) : ""}${c.massif ? " · " + esc(c.massif) : ""}</small></button>`).join("")}</div>`
@@ -2680,9 +2707,25 @@ function rendreProfil(){
   $("#pfPseudo").onchange = e => { profil.pseudo = e.target.value.trim(); sauverProfil(); rendreProfil(); };
   $("#pfTitre").onchange = e => { profil.titre = e.target.value; sauverProfil(); toast("Titre enregistré"); };
   const v = $("#medVecue");
-  if (v) v.onclick = () => { const n = +$("#medNiv").value;
-    if (n) profil.medailles[ms.id] = {niv: n, date: $("#medDate").value || ""}; else delete profil.medailles[ms.id];
+  if (v) v.onclick = () => { const n = +$("#medNiv").value, y = $("#medAn").value, mo = $("#medMois").value;
+    if (mo && !y){ toast("Choisis aussi l'année"); $("#medAn").focus(); return; }
+    if (n) profil.medailles[ms.id] = {niv: n, date: y ? y + (mo ? "-" + mo : "") : ""}; else delete profil.medailles[ms.id];
     sauverProfil(); rendreProfil(); toast(n ? `« ${ms.nom} » enregistrée` : `« ${ms.nom} » retirée`); };
+  const ep = $("#medEpingle");
+  if (ep) ep.onclick = () => { const v = profil.vitrine || [];
+    if (v.includes(ms.id)) profil.vitrine = v.filter(x => x !== ms.id);
+    else { if (v.length >= 3){ toast("Trois médailles au plus : retire d'abord une médaille épinglée"); return; } profil.vitrine = [...v, ms.id]; }
+    sauverProfil(); rendreProfil(); toast(profil.vitrine.includes(ms.id) ? `« ${ms.nom} » est épinglée sur ton profil` : `« ${ms.nom} » n'est plus épinglée`); };
+  const so = $("#medSouv");
+  if (so) so.onchange = async e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+    try { souvenirs[ms.id] = await imageReduite(f, 900, false, .78); } catch(_){ toast("Cette image n'a pas pu être lue"); return; }
+    if (!sauverSouvenirs()){ delete souvenirs[ms.id]; toast("Plus de place dans ce navigateur pour une nouvelle photo souvenir"); return; }
+    rendreProfil(); toast("Photo souvenir ajoutée"); };
+  const sx = $("#medSouvX"); if (sx) sx.onclick = () => { delete souvenirs[ms.id]; sauverSouvenirs(); rendreProfil(); };
+  $("#pfPhoto").onchange = async e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+    try { profil.photo = await imageReduite(f, 256, true, .8); } catch(_){ toast("Cette image n'a pas pu être lue"); return; }
+    sauverProfil(); rendreProfil(); toast("Photo de profil enregistrée"); };
+  const px = $("#pfPhotoX"); if (px) px.onclick = () => { delete profil.photo; sauverProfil(); rendreProfil(); toast("Photo de profil retirée"); };
   $("#pfExport").onclick = () => telecharger(`profil-${slug(profil.pseudo || "randonneur")}.json`, JSON.stringify({profil, historique, favoris:[...favoris]}, null, 1), "application/json");
   $("#pfImport").onchange = async e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return;
     try { const d = JSON.parse(await f.text()); if (!d.profil) throw 0; profil = {pseudo:"", titre:"", medailles:{}, ...d.profil}; historique = d.historique || []; favoris = new Set(d.favoris || []);
@@ -2690,7 +2733,11 @@ function rendreProfil(){
     catch(_){ toast("Ce fichier n'est pas un profil des cabanes d'en haut"); } };
 }
 $("#profilCorps").addEventListener("click", e => {
-  const m = e.target.closest("[data-med]"); if (m){ medSel = m.dataset.med; rendreProfil(); return; }
+  const m = e.target.closest("[data-med]"); if (m){ medSel = m.dataset.med; rendreProfil();
+    // le panneau de la médaille (et son bouton Enregistrer) vient sous les yeux, sans avoir à descendre la page
+    const det = $(".med-det"), r = det && det.getBoundingClientRect();
+    if (r && (r.top < 0 || r.top > innerHeight - 200)) det.scrollIntoView({block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
+    return; }
   const f = e.target.closest("[data-fav]"); if (f){ allerPage("carte"); ouvrirDetail(f.dataset.fav, true); }
   const tv = e.target.closest("[data-tr-voir]"), tg = e.target.closest("[data-tr-gpx]"), tx = e.target.closest("[data-tr-x]");
   const tr = id => traces.find(t => t.id === id);
@@ -2698,7 +2745,7 @@ $("#profilCorps").addEventListener("click", e => {
   if (tg && tr(tg.dataset.trGpx)){ const t = tr(tg.dataset.trGpx); telecharger(`${slug(t.nom)}.gpx`, gpxTrace(t.nom, t.pts), "application/gpx+xml"); }
   if (tx){ traces = traces.filter(t => t.id !== tx.dataset.trX); sauverTraces(); rendreProfil(); toast("Tracé supprimé"); }
 });
-$("#profilCorps").addEventListener("keydown", e => { const l = e.target.closest("label[for=pfImport]"); if (l && (e.key === "Enter" || e.key === " ")){ e.preventDefault(); $("#pfImport").click(); } });
+$("#profilCorps").addEventListener("keydown", e => { const l = e.target.closest("label[for=pfImport], label[for=pfPhoto], label[for=medSouv]"); if (l && (e.key === "Enter" || e.key === " ")){ e.preventDefault(); $("#pfImport").click(); } });
 
 /* ================= Guide du bon randonneur ================= */
 const KEY_SAC = "le-bon-toit-sac";
