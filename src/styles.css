@@ -766,6 +766,9 @@ a.ct-lien:hover{background:var(--panel-3)}
 /* ================= Écran d'accueil (panorama 3D des Pyrénées) ================= */
 body.accueil-ouvert{overflow:hidden}
 #accueil{position:fixed;inset:0;z-index:2000;background:#1B302D;color:var(--forest);overflow:hidden;transition:opacity .6s ease}
+#accueil.ciel-jour{background:linear-gradient(#6FA7C3,#E8DEC4 62%,#7d8a62)}
+#accueil.ciel-nuit{background:linear-gradient(#0A1517,#21403E 62%,#16241f)}
+#accueil.ciel-nuit:not(.pret) .ac-titre,#accueil.ciel-nuit:not(.pret) .ac-heure{color:#F4EDDF}
 #accueil[hidden]{display:none}
 #accueil.fondu{opacity:0;pointer-events:none}
 #accueil .ac-plein{position:absolute;inset:0;width:100%;height:100%;display:block}

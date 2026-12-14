@@ -20,6 +20,8 @@ def page(donnees_json: str = "") -> str:
         '<style id="vendor">\n', lire("vendor/polices-et-leaflet.css"), "</style>",
         "\n",
         "<style>\n", lire("src/styles.css"), "</style>\n",
+        # page publique : l'écran d'accueil se décide dès le début du <body> (voir src/page.html), avant que la carte ne s'affiche
+        "<script>window.PAGE_PUBLIQUE = true;</script>\n" if donnees_json else "",
         "\n</head>\n<body>\n", lire("src/icones.html"), lire("src/page.html"),
         '<script type="application/json" id="donneesPartagees">', donnees_json, "</script>\n",
         "<script>", lire("vendor/leaflet.js"), "\n</script>\n",
