@@ -4,7 +4,7 @@ import sys, urllib.request, io
 import numpy as np
 from PIL import Image
 Z = 11  # tuiles fines (~75 m), puis on garde le point le plus haut de chaque case
-LON0, LON1, LAT0, LAT1 = -2.05, 3.40, 41.95, 43.55
+LON0, LON1, LAT0, LAT1 = -2.05, 3.40, 41.45, 43.55   # jusqu'à 41,45° N : premier plan côté espagnol
 PAS = 1 / 480          # ≈ 230 m en latitude
 URL = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"
 def xy(lon, lat):
