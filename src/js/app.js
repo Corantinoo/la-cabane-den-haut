@@ -337,7 +337,7 @@ function majLegende(){
     + `<div>${ico("", true, "var(--afaire)")}${P("À faire","Non testée")}</div>`
     + (cabanes.some(estFermee) ? `<div>${ico("", false, "#8C877C")}Signalée fermée</div>` : "")
     + `<div><span class="coeur" style="width:11px;text-align:center">♥</span>Coup de cœur${P(""," de " + OUVREUR)}</div>`
-    + (typeof riOn !== "undefined" && riOn ? `<div><i style="background:#fff;box-shadow:inset 0 0 0 2px #56604F"></i>Autres abris (refuges.info), non vérifiés</div>` : "");
+    + (typeof riOn !== "undefined" && riOn ? `<div><i style="background:#1C211D;box-shadow:0 0 0 1.5px #fff;transform:scale(.7)"></i>Autres abris (refuges.info), non vérifiés</div>` : "");
 }
 
 const pinSvg = `<svg viewBox="0 0 32 40"><path class="p" d="M16 38.5S3.5 24.5 3.5 15.5a12.5 12.5 0 1 1 25 0c0 9-12.5 23-12.5 23z"/><path class="h" d="M9.5 17.5 16 11l6.5 6.5V22h-13z"/><circle class="cc" cx="26" cy="5.5" r="4.5"/></svg>`;
@@ -500,13 +500,13 @@ function rendre(){
   $("#exBar").innerHTML = !modePartage && cabanes.some(c=>c.exemple) ? `<div class="exbar"><span>Les fiches « exemple » sont là pour la démo.</span><button class="linkbtn" type="button" id="delEx">Supprimer les exemples</button></div>` : "";
   const list = $("#list");
   if (!tot) list.innerHTML = `<div class="empty"><strong>Ton carnet est vide</strong><span>Clique sur « Ajouter une cabane » puis sur la carte, ou active refuges.info pour piocher des cabanes existantes.</span></div>`;
-  else if (!n && filtre.favoris && !favoris.size) list.innerHTML = `<div class="empty"><strong>Pas encore de favori</strong><span>Ouvre la fiche d'une cabane et clique sur « Garder » pour la retrouver ici.</span></div>`;
+  else if (!n && filtre.favoris && !favoris.size) list.innerHTML = `<div class="empty"><strong>Pas encore de favori</strong><span>Touche le cœur d'une cabane pour la retrouver ici.</span></div>`;
   else if (!n) list.innerHTML = `<div class="empty"><strong>Aucune cabane ne correspond</strong><span>Retire un filtre pour en voir plus.</span></div>`;
   else list.innerHTML = l.map(c => `
     <div class="card${c.id===selId?" sel":""}" data-id="${esc(c.id)}" tabindex="0" role="button">
       <span class="dot" style="background:${couleur(c)}"></span>
       <h3>${c.coeur?'<span class="coeur" aria-label="Coup de cœur">♥</span> ':""}${esc(c.nom)}</h3>
-      <span class="right"><span class="alt">${fmtAlt(c.alt)}</span>${c.statut==="faite"?badgeScore(c):(modePartage && c.potentiel ? `<span class="pot-mini" title="Potentiel estimé, avant visite">≈ ${fr1(c.potentiel)}</span>` : "")}</span>
+      <span class="right">${modePartage ? coeurBtn(c) : ""}<span class="alt">${fmtAlt(c.alt)}</span>${c.statut==="faite"?badgeScore(c):(modePartage && c.potentiel ? `<span class="pot-mini" title="Potentiel estimé, avant visite">≈ ${fr1(c.potentiel)}</span>` : "")}</span>
       <div class="meta">${esc(c.type)}${c.massif?" · "+esc(c.massif):""}${acces(c)?" · "+esc(acces(c)):""}</div>
       <div class="feats">${c.verif_alerte ? `<span class="tag alerte" title="${NIV_ALERTE[nivAlerte(c)][1]}">${NIV_ALERTE[nivAlerte(c)][0]}</span>` : ""}${tagStatut(c)}${c.statut==="afaire"&&c.envie?etoiles(c.envie):""}${feats(c)}${c.exemple?'<span class="tag ex">exemple</span>':""}</div>
     </div>`).join("");
@@ -514,6 +514,21 @@ function rendre(){
   if (!$("#pageClassement").hidden) rendreClassement();
   rendreBandeau();
 }
+/* Le cœur des favoris : sur chaque carte de la liste, dans la fiche et dans la bulle de la carte */
+function coeurBtn(c, grand){ const on = favoris.has(c.id);
+  return `<button type="button" class="coeur-fav${on ? " on" : ""}${grand ? " grand" : ""}" data-favc="${esc(c.id)}" aria-pressed="${on}" title="${on ? "Retirer de mes favoris" : "Ajouter à mes favoris"}" aria-label="${on ? "Retirer " + esc(c.nom) + " de mes favoris" : "Ajouter " + esc(c.nom) + " à mes favoris"}"><svg aria-hidden="true"><use href="#${on ? "i-garde" : "i-garder"}"/></svg></button>`; }
+function basculerFavori(id){
+  const c = cabanes.find(x => x.id === id); if (!c) return;
+  if (favoris.has(id)) favoris.delete(id); else favoris.add(id);
+  sauverFavoris();
+  document.querySelectorAll(`[data-favc="${CSS.escape(id)}"]`).forEach(b => b.outerHTML = coeurBtn(c, b.classList.contains("grand")));
+  if (filtre.favoris) rendre();
+  if (!$("#pageProfil").hidden) rendreProfil();
+  toast(favoris.has(id) ? `${c.nom} est dans tes favoris` : `${c.nom} n'est plus dans tes favoris`);
+}
+document.addEventListener("click", e => { const b = e.target.closest("[data-favc]"); if (!b) return; e.preventDefault(); e.stopPropagation(); basculerFavori(b.dataset.favc); }, true);
+document.addEventListener("keydown", e => { const b = e.target.closest && e.target.closest("[data-favc]"); if (b && (e.key === "Enter" || e.key === " ")) e.stopPropagation(); }, true);
+
 /* Regroupement au dézoom : les repères trop proches (moins de 38 px) forment une pastille chiffrée.
    Un clic sur la pastille zoome dessus. À partir du zoom 12, chaque cabane a son repère. La cabane ouverte reste toujours visible. */
 let pointsCarte = [];
@@ -767,7 +782,7 @@ function rendreDetail(){
       <button class="btn ghost no-partage" type="button" id="dEdit">Modifier</button>
       <button class="btn ${modePartage?"primary":"ghost"}" type="button" id="dItin"><svg><use href="#i-route"/></svg>Itinéraire</button>
       <button class="btn ghost" type="button" id="dMeteo">Météo</button>
-      <button class="btn ghost partage-only" type="button" id="dFav" aria-pressed="${fav}"><svg><use href="#${fav?"i-garde":"i-garder"}"/></svg>${fav?"Gardée":"Garder"}</button>
+      <button class="btn ghost partage-only${fav ? " fav-on" : ""}" type="button" id="dFav" aria-pressed="${fav}"><svg><use href="#${fav?"i-garde":"i-garder"}"/></svg>${fav?"Dans mes favoris":"Favori"}</button>
       <button class="btn ghost" type="button" id="dShare"><svg><use href="#i-share"/></svg>Partager</button>
       ${c.lien ? `<a class="btn ghost" href="${esc(c.lien)}" target="_blank" rel="noopener" title="Ouvrir la fiche ${esc(src)} dans un nouvel onglet">Fiche ${esc(src)} <span aria-hidden="true">↗</span></a>` : ""}
       ${c.lat != null ? `<button class="btn ghost" type="button" id="d3D"><svg><use href="#i-sommet"/></svg>Vue 3D</button>` : ""}
@@ -1525,11 +1540,11 @@ async function chargerRI(){
       const lien = (typeof p.lien === "string" && p.lien) || (id ? "https://www.refuges.info/point/"+id : "");
       const places = p.places && (p.places.valeur ?? p.places);
       riData.set(id, {nom:p.nom||"Sans nom", type:typeDepuisRI(type), lat, lng, alt:num(alt), lien, places:num(places)});
-      L.circleMarker([lat,lng], {radius:6, color:"#56604F", weight:2, fillColor:"#ffffff", fillOpacity:.95})
+      L.circleMarker([lat,lng], {radius:4.5, color:"#ffffff", weight:1.5, fillColor:"#1C211D", fillOpacity:.95})
         .bindTooltip(`${esc(p.nom||"Sans nom")} · autre abri, non vérifié`, {direction:"top", offset:[0,-6]})
         .bindPopup(`<div class="pop"><div class="kicker">Autre abri · pas dans la sélection</div><h4>${esc(p.nom||"Sans nom")}</h4><div class="sub">${esc(type)}${alt!=null?" · "+esc(alt)+" m":""} · source refuges.info</div>
           <p class="hint" style="margin:4px 0 0">Cet abri existe mais n'a pas encore été vérifié pour ${esc(SITE.nom)}.</p>
-          <div class="act">${modePartage?"":`<button class="btn primary" type="button" data-ri-add="${esc(id)}">L'ajouter à mon carnet</button>`}
+          <div class="act">${modePartage?`<button class="btn primary" type="button" data-ri-prop="${esc(id)}">Je la connais : la proposer</button>`:`<button class="btn primary" type="button" data-ri-add="${esc(id)}">L'ajouter à mon carnet</button>`}
           ${lien?`<a class="btn ghost" href="${esc(lien)}" target="_blank" rel="noopener">Voir la fiche</a>`:""}</div></div>`)
         .addTo(riCalque);
     });
@@ -1541,11 +1556,22 @@ async function chargerRI(){
 }
 function basculerRI(on){
   riOn = on; const b = $("#btnRI"); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on);
-  if (!on){ riCalque.clearLayers(); riPrev = ""; } else { chargerRI(); if (map.getZoom() >= 10) toast("Ronds blancs : les autres abris connus de refuges.info, pas encore vérifiés pour " + SITE.nom + ".", 5000); }
+  const mr = $("#menuRI"); if (mr) mr.firstChild.textContent = on ? "Masquer les autres abris" : "Autres abris";
+  if (!on){ riCalque.clearLayers(); riPrev = ""; } else { chargerRI(); toast(map.getZoom() >= 10 ? "Petits points sombres : les autres abris connus de refuges.info, pas encore vérifiés. Tu en connais un ? Propose-le." : "Zoome un peu pour voir les autres abris (petits points sombres).", 5000); }
   majLegende();
 }
 $("#btnRI").addEventListener("click", () => { allerPage("carte"); basculerRI(!riOn); });
 map.on("moveend", () => { if (riOn){ clearTimeout(riTimer); riTimer = setTimeout(chargerRI, 400); }});
+/* Site public : un randonneur qui connaît cet abri le propose (lien refuges.info, position et altitude déjà remplis) */
+function proposerDepuisRI(id){
+  const d = riData.get(id); if (!d) return; map.closePopup();
+  allerPage("participer"); changerPart("prop");
+  $("#p-nom").value = d.nom; $("#p-lien").value = d.lien || ""; if (d.alt != null) $("#p-alt").value = Math.round(d.alt);
+  const t = document.querySelector(`input[name=p-type][value="${CSS.escape(d.type)}"]`); if (t) t.checked = true;
+  propPos = [d.lat, d.lng]; rendrePart();
+  toast("Raconte-nous la cabane : ce que tu en sais compte plus que la fiche.");
+}
+document.addEventListener("click", e => { const b = e.target.closest("[data-ri-prop]"); if (b) proposerDepuisRI(b.dataset.riProp); });
 function ajouterDepuisRI(id){
   const d = riData.get(id); if (!d) return;
   ouvrirFiche(null);
@@ -1557,6 +1583,23 @@ function ajouterDepuisRI(id){
   setPlacement(false);
   toast("Complète la fiche puis enregistre");
 }
+
+/* ================= Mode jour / nuit =================
+   Par défaut le site suit le réglage de l'appareil ; le bouton force l'un ou l'autre, retenu dans ce navigateur. */
+const KEY_THEME = "cabanes-theme";
+const themeSombre = () => document.documentElement.dataset.theme ? document.documentElement.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+function majBoutonTheme(){
+  const b = $("#btnTheme"); if (!b) return; const nuit = themeSombre();
+  b.setAttribute("aria-pressed", nuit); b.title = b.ariaLabel = nuit ? "Passer en mode jour" : "Passer en mode nuit";
+  b.setAttribute("aria-label", b.title); b.innerHTML = `<svg aria-hidden="true"><use href="#${nuit ? "i-soleil" : "i-lune"}"/></svg>`;
+  const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = nuit ? "#0D1310" : "#23392D";
+  const mt = $("#menuTheme"); if (mt) mt.firstChild.textContent = nuit ? "Mode jour" : "Mode nuit";
+}
+$("#btnTheme").addEventListener("click", () => { const t = themeSombre() ? "light" : "dark"; document.documentElement.dataset.theme = t; lsSet(KEY_THEME, t); majBoutonTheme(); toast(t === "dark" ? "Mode nuit" : "Mode jour"); });
+matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", majBoutonTheme);
+majBoutonTheme();
+$("#menuTheme").addEventListener("click", () => { $("#menuData").open = false; $("#btnTheme").click(); });
+$("#menuRI").addEventListener("click", () => { $("#menuData").open = false; $("#btnRI").click(); });
 
 /* ================= Géolocalisation ================= */
 let moi = null;
@@ -2534,7 +2577,7 @@ function rendreProfil(){
       </aside>
     </div>
     <section class="prof-sec"><h2>Mes favoris</h2>${favs.length ? `<div class="fav-l">${favs.map(c => `<button type="button" class="fav" data-fav="${esc(c.id)}"><b>${esc(c.nom)}</b><small>${esc(c.type)}${c.alt != null ? " · " + fmtAlt(c.alt) : ""}${c.massif ? " · " + esc(c.massif) : ""}</small></button>`).join("")}</div>`
-      : `<p class="hint">Pas encore de favori. Ouvre la fiche d'une cabane et clique sur « Garder ».</p>`}</section>
+      : `<p class="hint">Pas encore de favori. Touche le cœur d'une cabane, dans la liste ou sur sa fiche.</p>`}</section>
     <section class="prof-sec"><h2>Mes contributions</h2>${historique.length ? `<ul class="hist">${historique.slice(0, 30).map(h => `<li><b>${TYPES_H[h.t] || "Contribution"}</b> · ${esc(h.sur || "")} <small>${h.date ? fmtDate(h.date) : ""}</small></li>`).join("")}</ul>`
       : `<p class="hint">Rien d'envoyé pour l'instant. <button class="linkbtn" type="button" data-page="participer">Participer au carnet</button></p>`}</section>
     <section class="prof-sec"><h2>Sauvegarder mon profil</h2><p class="hint">Pour le retrouver sur un autre appareil ou après avoir vidé ton navigateur.</p>

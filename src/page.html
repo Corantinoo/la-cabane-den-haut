@@ -56,12 +56,19 @@
       <p class="tagline" id="tagline">Un espace communautaire pour partager les cabanes qui valent la montée, parmi les centaines que comptent les Pyrénées.</p>
       <div class="tools">
         <button class="btn primary no-partage" id="btnAdd" type="button" title="Ajouter une cabane au carnet" aria-label="Ajouter une cabane"><svg><use href="#i-plus"/></svg><span class="lbl">Ajouter une cabane</span></button>
-        <button class="btn soft no-partage" id="btnRI" type="button" aria-pressed="false" title="Afficher aussi les autres abris connus (refuges.info), non vérifiés" aria-label="Afficher les autres abris connus de refuges.info"><svg><use href="#i-ri"/></svg><span class="lbl">Autres abris</span></button>
+        <button class="btn soft" id="btnRI" type="button" aria-pressed="false" title="Afficher aussi les autres abris connus (refuges.info), pas encore vérifiés : de quoi proposer de nouvelles cabanes" aria-label="Afficher les autres abris connus de refuges.info"><svg><use href="#i-ri"/></svg><span class="lbl">Autres abris</span></button>
         <button class="btn primary partage-only" type="button" data-page="participer" title="Proposer une cabane, donner un avis, signaler un état" aria-label="Participer"><svg><use href="#i-proposer"/></svg><span class="lbl">Participer</span></button>
+        <button class="btn soft icon" id="btnTheme" type="button" aria-pressed="false" title="Passer en mode nuit" aria-label="Passer en mode nuit"><svg><use href="#i-lune"/></svg></button>
         <button class="btn soft icon" id="btnLoc" type="button" title="Me localiser" aria-label="Me localiser"><svg><use href="#i-loc"/></svg></button>
         <details class="menu" id="menuData">
           <summary class="btn soft" title="Sauvegarde, export et partage" aria-label="Données : sauvegarde, export et partage"><svg><use href="#i-db"/></svg><span class="lbl">Données</span><span class="bkdot no-partage" id="bkDot"></span></summary>
           <div class="menu-pop">
+            <div class="menu-affichage">
+              <div class="menu-sec">Affichage</div>
+              <button type="button" id="menuTheme">Mode nuit<small>Couleurs sombres, plus douces le soir</small></button>
+              <button type="button" id="menuRI">Autres abris<small>Les abris de refuges.info pas encore vérifiés</small></button>
+              <hr>
+            </div>
             <div class="no-partage" style="display:grid;gap:2px">
               <div class="menu-sec">Sauvegarde automatique</div>
               <p class="menu-stat" id="bkStat"></p>
@@ -79,8 +86,7 @@
               <hr>
             </div>
             <button type="button" id="expGpx">Exporter en GPX<small>Cabanes et itinéraires, pour montre ou appli GPS</small></button>
-            <div class="partage-only" style="display:grid;gap:2px">
-              <hr>
+            <div class="partage-only" style="display:none">
               <div class="menu-sec">Mon carnet personnel</div>
               <button type="button" id="btnImporterPartage">Copier ces cabanes dans mon carnet<small>Pour noter tes propres sorties, dans ce navigateur</small></button>
               <button type="button" id="btnMonCarnet">Ouvrir mon carnet<small>Ton carnet à toi, enregistré dans ce navigateur</small></button>
