@@ -194,8 +194,8 @@ function camera(t){
   const intro = reduit ? 1 : easeOut((t - 200) / 3200);
   const k = reduit || !plongee ? 0 : easeInOut((performance.now() - plongee) / 1400);   // plongée : on s'approche des crêtes en piquant vers elles
   const u = cam.u, v = creteEn(u) + RECUL * (1 - .8 * k), z = (ALT_CAM + (1 - intro) * 1.4 + k * 4) * EXAG;
-  const oeil = [u, z, -v], visee = [u, z - Math.tan((VISEE + (1-intro)*1.2 + k * 26) * rad) * RECUL, -(creteEn(u) - 2)];
-  const asp = W / H, fovH = (W < 720 ? 20 : 28) * rad, fovY = 2 * Math.atan(Math.tan(fovH / 2) / asp);
+  const oeil = [u, z, -v], visee = [u, z - Math.tan(((W < 720 ? VISEE - 4 : VISEE) + (1-intro)*1.2 + k * 26) * rad) * RECUL, -(creteEn(u) - 2)];
+  const asp = W / H, fovH = champ() * rad, fovY = 2 * Math.atan(Math.tan(fovH / 2) / asp);
   return {oeil, vp: mul(perspective(fovY, asp, .3, 300), regard(oeil, visee)), pos: [u, v, z], intro};
 }
 function bougerCamera(dt){
@@ -247,6 +247,7 @@ function palette(el, matin){
 }
 
 /* ---------- Mise en page ---------- */
+const champ = () => W < 720 ? 28 : 40;   // champ de vision horizontal (degrés) : assez large pour voir plusieurs massifs
 const easeOut = x => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
 const easeInOut = x => { x = Math.min(1, Math.max(0, x)); return x < .5 ? 4*x*x*x : 1 - Math.pow(-2*x + 2, 3) / 2; };
 function taille(){
@@ -416,7 +417,7 @@ function frise(){
   x.clearRect(0, 0, w, h); x.beginPath(); x.moveTo(0, h);
   for (const [u, , a] of crete) x.lineTo((1 - u / Rp.L) * w, h - 2 - a / 3500 * (h - 6));
   x.lineTo(0, h); x.lineTo(w, h); x.closePath(); x.fillStyle = "rgba(35,57,45,.85)"; x.fill();
-  const fen = f.querySelector(".fenetre"), demi = Math.tan((W < 720 ? 20 : 28) * rad / 2) * RECUL;   // ± 34 km ≈ ce qu'on voit au niveau des crêtes
+  const fen = f.querySelector(".fenetre"), demi = Math.tan(champ() * rad / 2) * RECUL;   // ce qu'on voit au niveau des crêtes
   const maj = () => { fen.style.left = ((1 - (cam.u + demi) / Rp.L) * 100) + "%"; fen.style.width = (2 * demi / Rp.L * 100) + "%";
     const r = REGIONS.filter(([u]) => cam.u >= u).pop(); document.getElementById("acRegion").textContent = r ? r[1] : ""; };
   const viser = e => { const b = c.getBoundingClientRect(), k = (e.clientX - b.left) / b.width; cam.cible = Math.max(U_MIN, Math.min(U_MAX, (1 - k) * Rp.L)); cam.auto = false; cam.repos = performance.now(); };
@@ -450,6 +451,20 @@ function texteHeure(){
   return {heure: hm(d), date: `${d.getDate()} ${MOIS[d.getMonth()]}`, moment, details: [suite].filter(Boolean), nuit: S.el < -6};
 }
 
+/* Voir la chaîne à un autre moment de la journée (aujourd'hui) ; « Maintenant » revient à l'heure réelle */
+function choisirMoment(m){
+  const auj = new Date(), {lever, coucher} = leverCoucher(auj), d = new Date(auj);
+  if (m === "maintenant") reglage.date = null;
+  else {
+    if (m === "aube" && lever) d.setTime(+lever + 20 * 6e4);
+    else if (m === "couchant" && coucher) d.setTime(+coucher - 25 * 6e4);
+    else if (m === "jour") d.setHours(13, 0, 0, 0);
+    else if (m === "nuit") d.setHours(23, 0, 0, 0);
+    reglage.date = d;
+  }
+  ACC.querySelectorAll("[data-moment]").forEach(b => b.setAttribute("aria-pressed", b.dataset.moment === m));
+  afficherHeure();
+}
 function afficherHeure(){
   const x = texteHeure(); document.getElementById("acH").textContent = x.heure; document.getElementById("acM").textContent = x.moment;
   document.getElementById("acD").textContent = [x.date, ...x.details].join(" · "); ACC.classList.toggle("nuit", x.nuit);
@@ -488,6 +503,7 @@ function demarrer(){
   ACC.hidden = false; document.body.classList.add("accueil-ouvert"); taille(); afficherHeure();
   document.getElementById("acEntrer").onclick = () => entrer();
   document.getElementById("acCulture").onclick = () => entrer(null, "culture");
+  ACC.querySelectorAll("[data-moment]").forEach(b => b.onclick = () => choisirMoment(b.dataset.moment));
   setTimeout(() => document.getElementById("acEntrer").focus({preventScroll: true}), 50);
   fetch("relief/relief.json").then(r => r.json()).then(m => {
     META = m; Rp = META.repere; KX = 111.32 * Math.cos(Rp.lat0); KY = 110.57; NX = META.largeur; NY = META.hauteur; det = Rp.e[0]*Rp.n[1] - Rp.e[1]*Rp.n[0];
