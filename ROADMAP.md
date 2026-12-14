@@ -1,3 +1,40 @@
+# Où en est le projet (14 décembre 2026) — à lire en premier
+
+Le site s'appelle désormais **« les cabanes d'en haut »** (le dépôt garde son ancien nom `le-bon-toit`).
+En ligne, en bêta non indexée : https://lebontoit.corantin-drm.workers.dev (Cloudflare Workers + D1, voir `CLAUDE.md`).
+
+**Fait** : carte en écran principal (repères maisons, regroupement, 5 fonds), fiches avec données vérifiées et alertes
+(cabanes fermées / dégradées / à vérifier), statuts « Non testée / Testée / Testée et approuvée », médailles v2 (35, rangs
+Baladeur → Pyrénéiste, avec avertissements), comptes « Se connecter avec Google » (carnet synchronisé), contributions en ligne
+et file « À modérer » (variable `MODERATION` dans `wrangler.jsonc`), page de confidentialité, **écran d'accueil en 3D**
+(`src/js/accueil.js`, relief SRTM réel, une fois par session).
+
+**En cours** : PR #17 (écran d'accueil : vue plus large, boutons Aube / Jour / Couchant / Nuit) — tests verts, à fusionner
+après avoir regardé l'aperçu.
+
+**À faire, dans l'ordre proposé** :
+1. Tester la connexion Google en vrai sur le site (« Mon carnet » → « Se connecter avec Google »), puis une contribution
+   envoyée et modérée.
+2. Choisir l'adresse : soit renommer le site et le sous-domaine dans Cloudflare (gratuit), soit `lescabanesdenhaut.fr`
+   (quelques euros par an). Après le changement : mettre à jour l'adresse de retour Google (`/api/connexion/google/retour`),
+   les URL de la page d'accueil et de confidentialité dans Google Auth Platform.
+3. Revoir le panorama depuis le site (aujourd'hui, une fois entré on ne peut plus y revenir).
+4. Photos en ligne (stockage R2 de Cloudflare, à activer par Corantin).
+5. Plus tard : traceur d'itinéraire, 3D de la carte (PR #4 mise de côté).
+
+**Idées à débattre avant de coder** : forum pour trouver des partenaires de rando (avec le récap de la sortie prévue),
+niveaux d'utilisateurs (débutant → expert), amis et messages privés, fil photos-vidéos façon « pour toi » sur mobile.
+Elles touchent aux règles 1, 3 et 4 de `CLAUDE.md` : en discuter avec Corantin d'abord.
+
+**Décisions de Corantin à respecter** : signature publique « Corantin » (pas « Corantinoo » ni « l'ouvreur ») ; pas de
+cabanes « sensibles » masquées ; sur l'écran d'accueil, pas de mer et pas de texte « neige dès … » ; repères maisons
+(pas de formes par type) ; les médailles restent, avec leurs avertissements.
+
+**Données d'altitude** : la grille SRTM vient de la branche technique `donnees-relief` (jamais fusionnée) :
+`git show origin/donnees-relief:grille.npz > tools/relief/grille.npz`, puis `python3 tools/relief3d/exporter.py`.
+
+---
+
 # Le Bon Toit : plan de la v2
 
 Le plan tient en une idée : **Le Bon Toit devient l'endroit où l'on sait dans quel état est une cabane, aujourd'hui.**
