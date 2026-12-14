@@ -25,6 +25,17 @@
   </div>
   <div id="acBulle" hidden></div>
 </section>
+<script>
+/* Écran d'accueil décidé avant le premier affichage, pour ne pas voir la carte passer avant le panorama.
+   Mêmes conditions que src/js/accueil.js, qui le referme s'il ne peut pas démarrer. */
+(function(){ try {
+  if (!window.PAGE_PUBLIQUE || location.hash || sessionStorage.getItem("cabanes-accueil-vu") || (navigator.connection && navigator.connection.saveData)) return;
+  var c = document.createElement("canvas"), g = c.getContext("webgl2"); if (!g) return;
+  var p = g.getExtension("WEBGL_lose_context"); if (p) p.loseContext();
+  var h = new Date().getHours(), a = document.getElementById("accueil");
+  a.hidden = false; a.classList.add(h < 7 || h >= 18 ? "ciel-nuit" : "ciel-jour"); document.body.classList.add("accueil-ouvert");
+} catch (e) {} })();
+</script>
 <div class="app">
   <nav class="rail" id="tabs" aria-label="Navigation principale">
     <button class="rail-brand" type="button" data-page="carte" aria-label="les cabanes d'en haut, retour à la carte"><svg aria-hidden="true"><use href="#i-toit"/></svg><span>les cabanes<br>d'en haut</span><small class="beta partage-only">bêta</small></button>

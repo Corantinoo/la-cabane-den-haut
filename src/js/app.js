@@ -1408,6 +1408,14 @@ function routerHash(){
   return false;
 }
 window.addEventListener("hashchange", routerHash);
+/* Le logo rouvre le panorama des Pyrénées (site public, navigateur capable de 3D) : on recharge la page sans ancre */
+if (modePartage && window.PAGE_PUBLIQUE && (() => { try { return !!document.createElement("canvas").getContext("webgl2"); } catch(e){ return false; } })()){
+  document.querySelectorAll(".rail-brand, .brand-m").forEach(b => {
+    b.setAttribute("aria-label", "les cabanes d'en haut, revoir le panorama des Pyrénées");
+    b.title = "Revoir le panorama des Pyrénées";
+    b.addEventListener("click", e => { e.preventDefault(); e.stopImmediatePropagation(); try { sessionStorage.removeItem("cabanes-accueil-vu"); } catch(_){} location.href = location.pathname; }, true);
+  });
+}
 /* Écran d'accueil (src/js/accueil.js) : on arrive sur la carte à l'endroit de la chaîne qu'on regardait */
 addEventListener("accueil-entrer", e => {
   const d = e.detail || {};
