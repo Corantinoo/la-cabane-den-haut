@@ -853,3 +853,18 @@ body.accueil-ouvert{overflow:hidden}
 /* Sur téléphone, le mode nuit et les autres abris passent dans le menu pour que l'en-tête tienne en 390 px */
 .menu-affichage{display:none}
 @media (max-width:760px){ #btnTheme,#btnRI{display:none} .menu-affichage{display:grid;gap:2px} }
+
+/* Itinéraire : points de passage, curseur du profil, tracés */
+.etape-ic{display:grid;place-items:center}
+.etape-ic span{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#fff;color:#B8461F;border:2.5px solid #B8461F;font:800 11px "Nunito Sans",sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.35);cursor:grab}
+.itin-outils{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:10px 0 4px}
+svg.profil .zone{cursor:crosshair;outline:none}
+svg.profil .zone:focus-visible{stroke:var(--or);stroke-width:1.5}
+svg.profil .curseur line{stroke:var(--ink);stroke-width:1;stroke-dasharray:3 3}
+svg.profil .curseur circle{fill:#B8461F;stroke:#fff;stroke-width:2}
+svg.profil .curseur .bulle{fill:var(--forest);opacity:.92}
+svg.profil .curseur .bt{fill:#F4EDDF;font:700 11px "Nunito Sans",sans-serif}
+.traces-l{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.traces-l li{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.traces-l li div{display:grid}.traces-l small{color:var(--muted)}
+.traces-l .row-btn{display:flex;gap:6px;flex-wrap:wrap}

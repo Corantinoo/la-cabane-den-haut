@@ -91,8 +91,15 @@ ok(r.ok, "le carnet s'enregistre");
 d = await (await req("/api/carnet", { headers: { Cookie: session } })).json();
 ok(d.carnet.medailles.hiver.niv === 2 && !d.carnet.medailles["<x>"] && !d.carnet.intrus && d.pseudo === "Coco", "le carnet est relu, nettoyé de ce qu'on n'attend pas");
 
-r = await req("/api/carnet", { method: "PUT", body: "x".repeat(60000), headers: { Cookie: session, Origin: ORIGINE } });
+r = await req("/api/carnet", { method: "PUT", body: "x".repeat(420000), headers: { Cookie: session, Origin: ORIGINE } });
 ok(r.status === 413, "un carnet trop gros est refusé");
+
+// tracés : on garde les points (nombres), on jette le reste
+r = await req("/api/carnet", { method: "PUT", body: JSON.stringify({ pseudo: "Coco", traces: [
+  { id: "t1", cab: "xl-niscoude", nom: "Accès", d: 4200, up: 600, pts: [[42.8, 0.3, 1200], [42.81, 0.31, 1800], ["<x>", 1, 2]], etapes: [[42.805, 0.305]], intrus: "x" },
+  { id: "t2", cab: "<script>", pts: [[1, 2, 3]] }] }), headers: { Cookie: session, Origin: ORIGINE } });
+d = await (await req("/api/carnet", { headers: { Cookie: session } })).json();
+ok(d.carnet.traces.length === 1 && d.carnet.traces[0].pts.length === 2 && !d.carnet.traces[0].intrus && d.carnet.traces[0].etapes.length === 1, "les tracés du carnet sont gardés, nettoyés");
 
 r = await req("/api/deconnexion", { method: "POST", headers: { Cookie: session, Origin: ORIGINE } });
 d = await (await req("/api/moi", { headers: { Cookie: session } })).json();

@@ -11,10 +11,10 @@
    privée (visible de la seule modération) tant qu'elle n'est pas publiée ; refusée, elle est effacée.
 
    Données personnelles gardées : l'identifiant Google (sub), l'e-mail (jamais affiché, sert à te joindre et à
-   supprimer le compte), le pseudo choisi et le carnet (pseudo, titre, médailles, favoris). Rien d'autre. */
+   supprimer le compte), le pseudo choisi et le carnet (pseudo, titre, médailles, favoris, tracés). Rien d'autre. */
 
 const SESSION_JOURS = 60;
-const TAILLE_CARNET_MAX = 50_000;   // octets : un carnet de profil tient en quelques Ko
+const TAILLE_CARNET_MAX = 400_000;   // octets : un carnet de profil tient en quelques Ko
 const COOKIE = "cdh_session";
 
 const SCHEMA = [
@@ -373,7 +373,17 @@ function nettoyerCarnet(d) {
     if (niv) medailles[k] = { niv, date: /^\d{4}-\d{2}$/.test(v?.date || "") ? v.date : "" };
   }
   const favoris = (Array.isArray(d.favoris) ? d.favoris : []).slice(0, 500).map(x => s(x, 60)).filter(x => /^[\w-]+$/.test(x));
-  return { pseudo: s(d.pseudo, 40), titre: s(d.titre, 80), medailles, favoris, maj: maintenant() };
+  // tracés d'accès dessinés par le randonneur : nombres seulement, 30 tracés de 300 points au plus
+  const n = (v, a, b) => { const x = +v; return Number.isFinite(x) && x >= a && x <= b ? x : null; };
+  const point = p => Array.isArray(p) && n(p[0], 41, 44) !== null && n(p[1], -3, 4) !== null ? [n(p[0], 41, 44), n(p[1], -3, 4), n(p[2], -100, 5000)] : null;
+  const traces = (Array.isArray(d.traces) ? d.traces : []).slice(0, 30).map(t => ({
+    id: s(t?.id, 30).replace(/[^\w-]/g, ""), cab: s(t?.cab, 60).replace(/[^\w-]/g, ""), nom: s(t?.nom, 140),
+    d: n(t?.d, 0, 200000) ?? 0, up: n(t?.up, 0, 20000) ?? 0, down: n(t?.down, 0, 20000) ?? 0, min: n(t?.min, 0, 10000) ?? 0,
+    sentiers: t?.sentiers !== false, date: /^\d{4}-\d{2}-\d{2}$/.test(t?.date || "") ? t.date : "",
+    etapes: (Array.isArray(t?.etapes) ? t.etapes : []).slice(0, 40).map(point).filter(Boolean).map(p => p.slice(0, 2)),
+    pts: (Array.isArray(t?.pts) ? t.pts : []).slice(0, 300).map(point).filter(Boolean),
+  })).filter(t => t.cab && t.pts.length > 1);
+  return { pseudo: s(d.pseudo, 40), titre: s(d.titre, 80), medailles, favoris, traces, maj: maintenant() };
 }
 
 /* On ne garde d'une contribution que les champs attendus, bornés */

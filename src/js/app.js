@@ -950,13 +950,39 @@ $("#lbDel").addEventListener("click", async e => {
 });
 
 /* ================= Itinéraire depuis un point de départ ================= */
-const itin = {cid:null, depart:null, marker:null, ligne:null, res:null, req:0, calcul:false, erreur:""};
+const itin = {cid:null, depart:null, marker:null, ligne:null, res:null, req:0, calcul:false, erreur:"", etapes:[], marqEtapes:[], sentiers:true, curseur:null};
+/* Tracés enregistrés par le visiteur (site public) : dans ce navigateur, et dans son compte s'il est connecté */
+const KEY_TRACES = "cabanes-traces";
+let traces = []; try { traces = JSON.parse(lsGet(KEY_TRACES)) || []; } catch(e){}
+const sauverTraces = () => { lsSet(KEY_TRACES, JSON.stringify(traces)); if (typeof envoyerCarnet === "function") envoyerCarnet(); };
+const iconeEtape = n => L.divIcon({className:"etape-ic", html:`<span>${n}</span>`, iconSize:[22,22], iconAnchor:[11,11]});
+function dessinerEtapes(){
+  itin.marqEtapes.forEach(m => map.removeLayer(m)); itin.marqEtapes = [];
+  itin.etapes.forEach((e, i) => {
+    const m = L.marker(e, {icon:iconeEtape(i+1), draggable:true, zIndexOffset:850, title:`Point de passage ${i+1} : glisse pour le déplacer, clique pour le retirer`, keyboard:true}).addTo(map);
+    m.on("dragend", () => { const p = m.getLatLng(); itin.etapes[i] = [p.lat, p.lng]; calculerItin(); });
+    m.on("click", ev => { L.DomEvent.stop(ev); itin.etapes.splice(i, 1); dessinerEtapes(); calculerItin(); });
+    itin.marqEtapes.push(m);
+  });
+}
+/* Un nouveau point de passage se glisse là où il allonge le moins le trajet */
+function ajouterEtape(ll){
+  const c = cabanes.find(x=>x.id===itin.cid); if (!c) return;
+  const seq = [itin.depart, ...itin.etapes, [c.lat, c.lng]];
+  let best = seq.length - 2, cout = Infinity;
+  for (let i = 0; i < seq.length - 1; i++){ const d = hav(seq[i], ll) + hav(ll, seq[i+1]) - hav(seq[i], seq[i+1]); if (d < cout){ cout = d; best = i; } }
+  itin.etapes.splice(best, 0, ll); dessinerEtapes(); calculerItin();
+}
 function ouvrirItin(cid){
   const c = cabanes.find(x=>x.id===cid); if (!c) return;
   map.closePopup();
   montrerVue("itin");
-  itin.cid = cid; itin.res = null; itin.erreur = ""; itin.depart = null; itin.calcul = false;
-  if (c.departLat != null){
+  itin.cid = cid; itin.res = null; itin.erreur = ""; itin.depart = null; itin.calcul = false; itin.etapes = []; dessinerEtapes();
+  const tv = modePartage ? traces.find(t => t.cab === cid) : null;
+  if (tv && tv.pts && tv.pts.length > 1){
+    poserDepart(tv.pts[0][0], tv.pts[0][1], false); itin.etapes = (tv.etapes || []).slice(); itin.sentiers = tv.sentiers !== false; dessinerEtapes();
+    itin.res = {pts:tv.pts, dist:tv.d, up:tv.up, down:tv.down, minutes:tv.min, source:"Ton tracé enregistré", enregistre:true}; dessinerItin(true);
+  } else if (c.departLat != null){
     poserDepart(c.departLat, c.departLng, false);
     if (c.trace && c.trace.length){ itin.res = {pts:c.trace, dist:(c.dist||0)*1000, up:c.dplus||0, down:denivele(c.trace.map(p=>p[2])).down, minutes:minutes(c.duree), source:"Itinéraire enregistré dans la fiche", enregistre:true}; dessinerItin(true); }
     else calculerItin();
@@ -973,6 +999,8 @@ function setBanniere(txt, annulable){
 function quitterItin(){
   if (itin.marker){ map.removeLayer(itin.marker); itin.marker = null; }
   if (itin.ligne){ map.removeLayer(itin.ligne); itin.ligne = null; }
+  if (itin.curseur){ map.removeLayer(itin.curseur); itin.curseur = null; }
+  itin.etapes = []; dessinerEtapes();
   itin.req++; itin.cid = null; setBanniere("");
 }
 function poserDepart(lat, lng, calc=true){
@@ -1023,8 +1051,8 @@ async function avecAltitudes(pts){
   const s = reechantillonner(pts, n); const z = await altitudes(s);
   return s.map((p,i) => [p[0], p[1], z[i] ?? null]);
 }
-async function routeBRouter(a, b){
-  const u = `https://brouter.de/brouter?lonlats=${a[1].toFixed(6)},${a[0].toFixed(6)}%7C${b[1].toFixed(6)},${b[0].toFixed(6)}&profile=hiking-mountain&alternativeidx=0&format=geojson`;
+async function routeBRouter(...seq){
+  const u = `https://brouter.de/brouter?lonlats=${seq.map(a => a[1].toFixed(6) + "," + a[0].toFixed(6)).join("%7C")}&profile=hiking-mountain&alternativeidx=0&format=geojson`;
   const r = await fetch(u); if (!r.ok) throw new Error("brouter " + r.status);
   const gj = JSON.parse(await r.text());
   const f = gj.features && gj.features[0]; if (!f) throw new Error("brouter vide");
@@ -1034,24 +1062,28 @@ async function routeBRouter(a, b){
   const dn = denivele(pts.map(p=>p[2])), fa = parseFloat(pr["filtered ascend"]);
   return {pts, dist, up: isFinite(fa) ? fa : dn.up, down:dn.down, source:"Sentiers de montagne (BRouter, données OpenStreetMap)"};
 }
-async function routeOSRM(a, b){
-  const u = `https://routing.openstreetmap.de/routed-foot/route/v1/foot/${a[1].toFixed(6)},${a[0].toFixed(6)};${b[1].toFixed(6)},${b[0].toFixed(6)}?overview=full&geometries=geojson`;
+async function routeOSRM(...seq){
+  const u = `https://routing.openstreetmap.de/routed-foot/route/v1/foot/${seq.map(a => a[1].toFixed(6) + "," + a[0].toFixed(6)).join(";")}?overview=full&geometries=geojson`;
   const r = await fetch(u); if (!r.ok) throw new Error("osrm"); const d = await r.json();
   const rt = d.routes && d.routes[0]; if (!rt) throw new Error("osrm vide");
   const pts = await avecAltitudes(rt.geometry.coordinates.map(c => [c[1], c[0]]));
   const dn = denivele(pts.map(p=>p[2]));
   return {pts, dist:rt.distance || longueur(pts), up:dn.up, down:dn.down, source:"Chemins piétons (OSRM, données OpenStreetMap)"};
 }
-async function volOiseau(a, b){
-  const pts = await avecAltitudes([a, b]); const dn = denivele(pts.map(p=>p[2]));
-  return {pts, dist:hav(a,b), up:dn.up, down:dn.down, source:"À vol d'oiseau : aucun sentier trouvé, chiffres indicatifs", vol:true};
+async function volOiseau(...seq){
+  const pts = await avecAltitudes(seq); const dn = denivele(pts.map(p=>p[2]));
+  return {pts, dist:longueur(seq), up:dn.up, down:dn.down, source:"À vol d'oiseau : aucun sentier trouvé, chiffres indicatifs", vol:true};
+}
+async function traceLibre(...seq){
+  const pts = await avecAltitudes(seq); const dn = denivele(pts.map(p=>p[2]));
+  return {pts, dist:longueur(seq), up:dn.up, down:dn.down, source:"Tracé libre : en ligne droite entre tes points, sans suivre les sentiers", libre:true};
 }
 async function calculerItin(){
   const c = cabanes.find(x=>x.id===itin.cid); if (!c || !itin.depart) return;
   const id = ++itin.req; itin.calcul = true; itin.erreur = ""; rendreItin();
-  const a = itin.depart, b = [c.lat, c.lng];
+  const b = [c.lat, c.lng], seq = [itin.depart, ...itin.etapes, b];
   let res = null;
-  for (const f of [routeBRouter, routeOSRM, volOiseau]){ try { res = await f(a, b); break; } catch(e){ if (id !== itin.req) return; } }
+  for (const f of itin.sentiers ? [routeBRouter, routeOSRM, volOiseau] : [traceLibre, volOiseau]){ try { res = await f(...seq); break; } catch(e){ if (id !== itin.req) return; } }
   if (id !== itin.req) return;
   itin.calcul = false;
   if (!res){ itin.erreur = "Le calcul a échoué : vérifie ta connexion internet."; rendreItin(); return; }
@@ -1062,7 +1094,7 @@ async function calculerItin(){
 function dessinerItin(cadrer){
   if (itin.ligne){ map.removeLayer(itin.ligne); itin.ligne = null; }
   if (!itin.res) return;
-  itin.ligne = L.polyline(itin.res.pts.map(p=>[p[0],p[1]]), {color:"#B8461F", weight:5, opacity:.85, dashArray: itin.res.vol ? "8 8" : null}).addTo(map);
+  itin.ligne = L.polyline(itin.res.pts.map(p=>[p[0],p[1]]), {color:"#B8461F", weight:5, opacity:.85, dashArray: itin.res.vol || itin.res.libre ? "8 8" : null, interactive:false}).addTo(map);
   if (cadrer) map.fitBounds(itin.ligne.getBounds(), {padding:[60,60], maxZoom:15});
 }
 function profilSvg(pts){
@@ -1076,17 +1108,51 @@ function profilSvg(pts){
   const line = xy.map(([x,y],i) => `${i?"L":"M"}${X(x).toFixed(1)},${Y(y).toFixed(1)}`).join("");
   const area = `${line}L${X(maxD).toFixed(1)},${Y(lo)}L${X(0)},${Y(lo)}Z`;
   const mid = Math.round((lo+hi)/2/50)*50;
+  profilGeo = {W, H, pl, pr, pt, pb, maxD, X, Y, lo, pts:[], hi};
+  { let dd = 0; pts.forEach((p,i) => { if (i) dd += hav(pts[i-1], p); profilGeo.pts.push([dd, p]); }); }
   return `<svg class="profil" viewBox="0 0 ${W} ${H}" role="img" aria-label="Profil altimétrique de ${fmtAlt(Math.min(...es))} à ${fmtAlt(Math.max(...es))}">
     <line class="grid" x1="${pl}" x2="${W-pr}" y1="${Y(hi)}" y2="${Y(hi)}"/><line class="grid" x1="${pl}" x2="${W-pr}" y1="${Y(mid)}" y2="${Y(mid)}"/><line class="grid" x1="${pl}" x2="${W-pr}" y1="${Y(lo)}" y2="${Y(lo)}"/>
     <path class="area" d="${area}"/><path class="line" d="${line}"/>
     <text x="${pl-5}" y="${Y(hi)+4}" text-anchor="end">${hi}</text><text x="${pl-5}" y="${Y(mid)+4}" text-anchor="end">${mid}</text><text x="${pl-5}" y="${Y(lo)+4}" text-anchor="end">${lo}</text>
-    <text x="${pl}" y="${H-5}">0 km</text><text x="${W-pr}" y="${H-5}" text-anchor="end">${fmtKm(Math.round(maxD/100)/10)}</text></svg>`;
+    <text x="${pl}" y="${H-5}">0 km</text><text x="${W-pr}" y="${H-5}" text-anchor="end">${fmtKm(Math.round(maxD/100)/10)}</text>
+    <g class="curseur" hidden><line y1="${pt}" y2="${H-pb}"/><circle r="4"/><rect class="bulle" rx="4" height="18"/><text class="bt"></text></g>
+    <rect class="zone" x="${pl}" y="${pt}" width="${W-pl-pr}" height="${H-pt-pb}" fill="transparent" tabindex="0" aria-label="Curseur du profil : survole ou utilise les flèches pour suivre le trajet sur la carte"/></svg>`;
+}
+/* Curseur du profil : on suit la montée sur la carte en survolant le profil (ou avec les flèches du clavier) */
+let profilGeo = null;
+function brancherCurseurProfil(svg){
+  if (!svg || !profilGeo) return;
+  const g = profilGeo, cur = svg.querySelector(".curseur"), zone = svg.querySelector(".zone");
+  let frac = 0;
+  const montrer = f => {
+    frac = Math.max(0, Math.min(1, f)); const d = frac * g.maxD;
+    let i = g.pts.findIndex(([x]) => x >= d); if (i < 0) i = g.pts.length - 1;
+    const p = g.pts[i][1]; if (p[2] == null) return;
+    const x = g.X(g.pts[i][0]), y = g.Y(p[2]);
+    cur.hidden = false;
+    cur.querySelector("line").setAttribute("x1", x); cur.querySelector("line").setAttribute("x2", x);
+    cur.querySelector("circle").setAttribute("cx", x); cur.querySelector("circle").setAttribute("cy", y);
+    const t = cur.querySelector(".bt"); t.textContent = `${fmtKm(Math.round(g.pts[i][0]/100)/10)} · ${fmtAlt(p[2])}`;
+    const w = t.getComputedTextLength ? t.getComputedTextLength() + 12 : 90, bx = Math.min(g.W - g.pr - w, Math.max(g.pl, x - w/2));
+    const r = cur.querySelector(".bulle"); r.setAttribute("x", bx); r.setAttribute("y", 1); r.setAttribute("width", w);
+    t.setAttribute("x", bx + 6); t.setAttribute("y", 14);
+    if (!itin.curseur) itin.curseur = L.circleMarker([p[0], p[1]], {radius:7, color:"#fff", weight:3, fillColor:"#B8461F", fillOpacity:1, interactive:false}).addTo(map);
+    else itin.curseur.setLatLng([p[0], p[1]]);
+  };
+  const cacher = () => { cur.hidden = true; if (itin.curseur){ map.removeLayer(itin.curseur); itin.curseur = null; } };
+  const depuis = e => { const r = zone.getBoundingClientRect(); montrer((e.clientX - r.left) / r.width); };
+  zone.addEventListener("pointermove", depuis); zone.addEventListener("pointerdown", depuis);
+  zone.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") cacher(); });
+  zone.addEventListener("keydown", e => { if (e.key === "ArrowRight" || e.key === "ArrowLeft"){ e.preventDefault(); montrer(frac + (e.key === "ArrowRight" ? .02 : -.02)); } else if (e.key === "Escape") cacher(); });
+  zone.addEventListener("blur", cacher);
 }
 function rendreItin(){
   const c = cabanes.find(x=>x.id===itin.cid); if (!c) return;
   const r = itin.res;
   $("#itinFoot").hidden = !(itin.depart && !itin.calcul);
   $("#itinSave").hidden = !(r && !r.enregistre);
+  $("#itinSave").textContent = modePartage ? "Enregistrer mon tracé" : "Enregistrer";
+  $("#itinGpx").hidden = !(r && r.pts && r.pts.length > 1);
   let corps;
   if (!itin.depart) corps = `<p>Pose ton point de départ (parking, village, fin de piste) en cliquant sur la carte. Le trajet suit les sentiers jusqu'à la cabane.</p>
     <div class="det-actions"><button class="btn ghost" type="button" id="itMoi"><svg><use href="#i-loc"/></svg>Partir de ma position</button></div>`;
@@ -1103,17 +1169,40 @@ function rendreItin(){
       ${profilSvg(r.pts)}
       <p class="hint">${esc(r.source)}.${r.ecartFin > 150 ? ` Le dernier tronçon (${Math.round(r.ecartFin)} m) n'est pas sur un sentier connu.` : ""} Durée sans les pauses, sur une base de 4 km/h et 300 m de montée par heure.</p>
       ${!modePartage && !r.enregistre ? `<div class="f"><label for="itNom">Nom du point de départ</label><input id="itNom" value="${esc(c.depart||"")}" placeholder="Parking du Pont…"></div>` : ""}
-      <p class="hint">Déplace le drapeau vert sur la carte pour essayer un autre départ.</p>`;
+      <div class="itin-outils">
+        <label class="ck"><input type="checkbox" id="itSentiers"${itin.sentiers ? " checked" : ""}> Suivre les sentiers</label>
+        <span class="hint">${itin.etapes.length ? `${itin.etapes.length} point${itin.etapes.length > 1 ? "s" : ""} de passage` : "Aucun point de passage"}</span>
+        ${itin.etapes.length ? `<button class="linkbtn" type="button" id="itEtapesX">Les retirer</button>` : ""}
+      </div>
+      <p class="hint">Clique sur la carte pour ajouter un point de passage : le trajet passe par lui. Glisse un point pour le déplacer, clique dessus pour le retirer. Déplace le drapeau vert pour changer de départ. Survole le profil pour suivre la montée sur la carte.</p>`;
   }
   $("#itin").innerHTML = `<div class="det-top"><h3>${esc(c.nom)}</h3><div class="det-sub">${c.alt!=null?fmtAlt(c.alt):""}</div></div>${corps}`;
   const moi = $("#itMoi"); if (moi) moi.onclick = () => geoloc(ll => poserDepart(ll[0], ll[1]));
   const rt = $("#itRetry"); if (rt) rt.onclick = calculerItin;
+  const se = $("#itSentiers"); if (se) se.onchange = () => { itin.sentiers = se.checked; calculerItin(); };
+  const ex = $("#itEtapesX"); if (ex) ex.onclick = () => { itin.etapes = []; dessinerEtapes(); calculerItin(); };
+  if (r) brancherCurseurProfil($("#itin svg.profil"));
 }
+function gpxTrace(nom, pts){
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="les cabanes d'en haut" xmlns="http://www.topografix.com/GPX/1/1">\n  <trk><name>${esc(nom)}</name><trkseg>${pts.map(p => `<trkpt lat="${(+p[0]).toFixed(5)}" lon="${(+p[1]).toFixed(5)}">${p[2]!=null?`<ele>${Math.round(p[2])}</ele>`:""}</trkpt>`).join("")}</trkseg></trk>\n</gpx>\n`;
+}
+$("#itinGpx").addEventListener("click", () => { const c = cabanes.find(x=>x.id===itin.cid), r = itin.res; if (!c || !r) return;
+  telecharger(`acces-${slug(c.nom)}.gpx`, gpxTrace("Accès " + c.nom, r.pts), "application/gpx+xml"); toast("Tracé GPX téléchargé"); });
 $("#itinBack").addEventListener("click", () => { montrerVue("detail"); rendreDetail(); });
 $("#itinEffacer").addEventListener("click", () => { if (itin.marker){ map.removeLayer(itin.marker); itin.marker = null; } if (itin.ligne){ map.removeLayer(itin.ligne); itin.ligne = null; }
+  itin.etapes = []; dessinerEtapes(); if (modePartage){ traces = traces.filter(t => t.cab !== itin.cid); sauverTraces(); }
   itin.depart = null; itin.res = null; itin.req++; setBanniere("Clique sur la carte pour poser ton point de départ"); rendreItin(); });
 $("#itinSave").addEventListener("click", () => {
   const c = cabanes.find(x=>x.id===itin.cid), r = itin.res; if (!c || !r) return;
+  if (modePartage){
+    const step = Math.max(1, Math.ceil(r.pts.length/300));
+    const t = {id:"t" + uid(), cab:c.id, nom:"Accès à " + c.nom, d:Math.round(r.dist), up:Math.round(r.up), down:Math.round(r.down||0), min:Math.round(r.minutes||0), sentiers:itin.sentiers,
+      etapes:itin.etapes.map(e => [+e[0].toFixed(5), +e[1].toFixed(5)]), date:auj(),
+      pts:r.pts.filter((p,i) => i % step === 0 || i === r.pts.length-1).map(p => [+p[0].toFixed(5), +p[1].toFixed(5), p[2]==null?null:Math.round(p[2])])};
+    traces = [t, ...traces.filter(x => x.cab !== c.id)].slice(0, 30); sauverTraces();
+    r.enregistre = true; r.source = "Ton tracé enregistré"; rendreItin();
+    toast(compte.moi ? "Tracé enregistré dans ton compte (Mon carnet)" : "Tracé enregistré dans ce navigateur (Mon carnet)"); return;
+  }
   const nom = $("#itNom") ? $("#itNom").value.trim() : "";
   c.depart = nom || c.depart || "Point de départ";
   c.departLat = itin.depart[0]; c.departLng = itin.depart[1];
@@ -1193,7 +1282,7 @@ map.on("click", e => {
   if (edition){
     majCoords(e.latlng.lat, e.latlng.lng, true);
     if (placement){ setPlacement(false); if (innerWidth<=760) $("#panel").classList.remove("closed"); }
-  } else if (vueCourante === "itin" && itin.cid) poserDepart(e.latlng.lat, e.latlng.lng);
+  } else if (vueCourante === "itin" && itin.cid){ if (!itin.depart) poserDepart(e.latlng.lat, e.latlng.lng); else ajouterEtape([e.latlng.lat, e.latlng.lng]); }
 });
 ["#f-lat","#f-lng"].forEach(s => $(s).addEventListener("change", () => {
   const la = num($("#f-lat").value), lo = num($("#f-lng").value);
@@ -2363,6 +2452,8 @@ async function fusionnerCarnet(){
   if (!profil.titre && c.titre) profil.titre = c.titre;
   for (const [k, v] of Object.entries(c.medailles || {})){ const l = profil.medailles[k]; if (!l || (v.niv || 0) > (l.niv || 0)) profil.medailles[k] = {...v}; }
   (c.favoris || []).forEach(id => favoris.add(id));
+  for (const t of (c.traces || [])) if (t && t.cab && !traces.some(x => x.cab === t.cab)) traces.push(t);
+  lsSet(KEY_TRACES, JSON.stringify(traces));
   lsSet(KEY_PROFIL, JSON.stringify(profil)); lsSet(KEY_FAVS, JSON.stringify([...favoris])); majAvatar();
   envoyerCarnet(true);
 }
@@ -2371,7 +2462,7 @@ function envoyerCarnet(tout_de_suite){
   try { if (!compte.moi) return; } catch(e){ return; }   /* appelée avant que les comptes soient chargés */
   clearTimeout(carnetTimer);
   carnetTimer = setTimeout(async () => {
-    const corps = JSON.stringify({pseudo:profil.pseudo, titre:profil.titre, medailles:profil.medailles, favoris:[...favoris]});
+    const corps = JSON.stringify({pseudo:profil.pseudo, titre:profil.titre, medailles:profil.medailles, favoris:[...favoris], traces});
     const r = await api("/api/carnet", {method:"PUT", body:corps}).catch(() => ({ok:false}));
     if (!r.ok) toast("Ton carnet n'a pas pu être enregistré en ligne. Il reste dans ce navigateur.");
   }, tout_de_suite ? 0 : 1200);
@@ -2578,6 +2669,9 @@ function rendreProfil(){
     </div>
     <section class="prof-sec"><h2>Mes favoris</h2>${favs.length ? `<div class="fav-l">${favs.map(c => `<button type="button" class="fav" data-fav="${esc(c.id)}"><b>${esc(c.nom)}</b><small>${esc(c.type)}${c.alt != null ? " · " + fmtAlt(c.alt) : ""}${c.massif ? " · " + esc(c.massif) : ""}</small></button>`).join("")}</div>`
       : `<p class="hint">Pas encore de favori. Touche le cœur d'une cabane, dans la liste ou sur sa fiche.</p>`}</section>
+    ${modePartage ? `<section class="prof-sec"><h2>Mes tracés</h2>${traces.length ? `<ul class="traces-l">${traces.map(t => `<li><div><b>${esc(t.nom)}</b><small>${fmtKm(Math.round(t.d/100)/10)} · ${t.up} m D+${t.min ? " · " + fmtDuree(t.min) : ""}${t.date ? " · " + fmtDate(t.date) : ""}</small></div>
+        <span class="row-btn"><button class="btn sm ghost" type="button" data-tr-voir="${esc(t.id)}">Voir</button><button class="btn sm ghost" type="button" data-tr-gpx="${esc(t.id)}">GPX</button><button class="btn sm ghost" type="button" data-tr-x="${esc(t.id)}" aria-label="Supprimer ce tracé">Supprimer</button></span></li>`).join("")}</ul>`
+      : `<p class="hint">Pas encore de tracé. Sur la fiche d'une cabane, ouvre « Itinéraire », dessine ton chemin avec des points de passage, puis « Enregistrer mon tracé ».</p>`}</section>` : ""}
     <section class="prof-sec"><h2>Mes contributions</h2>${historique.length ? `<ul class="hist">${historique.slice(0, 30).map(h => `<li><b>${TYPES_H[h.t] || "Contribution"}</b> · ${esc(h.sur || "")} <small>${h.date ? fmtDate(h.date) : ""}</small></li>`).join("")}</ul>`
       : `<p class="hint">Rien d'envoyé pour l'instant. <button class="linkbtn" type="button" data-page="participer">Participer au carnet</button></p>`}</section>
     <section class="prof-sec"><h2>Sauvegarder mon profil</h2><p class="hint">Pour le retrouver sur un autre appareil ou après avoir vidé ton navigateur.</p>
@@ -2598,6 +2692,11 @@ function rendreProfil(){
 $("#profilCorps").addEventListener("click", e => {
   const m = e.target.closest("[data-med]"); if (m){ medSel = m.dataset.med; rendreProfil(); return; }
   const f = e.target.closest("[data-fav]"); if (f){ allerPage("carte"); ouvrirDetail(f.dataset.fav, true); }
+  const tv = e.target.closest("[data-tr-voir]"), tg = e.target.closest("[data-tr-gpx]"), tx = e.target.closest("[data-tr-x]");
+  const tr = id => traces.find(t => t.id === id);
+  if (tv && tr(tv.dataset.trVoir)){ allerPage("carte"); ouvrirDetail(tr(tv.dataset.trVoir).cab, true); ouvrirItin(tr(tv.dataset.trVoir).cab); }
+  if (tg && tr(tg.dataset.trGpx)){ const t = tr(tg.dataset.trGpx); telecharger(`${slug(t.nom)}.gpx`, gpxTrace(t.nom, t.pts), "application/gpx+xml"); }
+  if (tx){ traces = traces.filter(t => t.id !== tx.dataset.trX); sauverTraces(); rendreProfil(); toast("Tracé supprimé"); }
 });
 $("#profilCorps").addEventListener("keydown", e => { const l = e.target.closest("label[for=pfImport]"); if (l && (e.key === "Enter" || e.key === " ")){ e.preventDefault(); $("#pfImport").click(); } });
 

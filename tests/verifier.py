@@ -204,6 +204,45 @@ async def main():
             nv = await pg.evaluate("document.querySelector('[data-med=hiver] small').innerText")
             ok(nv == "Niveau II" and rg == "Baladeur", f"déclarer une médaille met à jour son niveau et le rang ({nv}, {rg})")
             await pg.screenshot(path=str(CAPT / f"{nom}-medailles.png"), full_page=False)
+            if nom == "bureau" and d["cabanes"]:
+                # itinéraire multi-points : réponse de BRouter simulée
+                demandes = []
+                async def brouter(route):
+                    u = route.request.url; demandes.append(u)
+                    import urllib.parse as up
+                    ll = [tuple(map(float, x.split(","))) for x in up.parse_qs(up.urlparse(u).query)["lonlats"][0].split("|")]
+                    pts = []
+                    for i in range(len(ll) - 1):
+                        for k in range(10):
+                            f = k / 10; pts.append([ll[i][0] + (ll[i+1][0]-ll[i][0])*f, ll[i][1] + (ll[i+1][1]-ll[i][1])*f, 1200 + 60*(len(pts))])
+                    pts.append([ll[-1][0], ll[-1][1], 1200 + 60*len(pts)])
+                    await route.fulfill(content_type="application/json", body=json.dumps({"features": [{"geometry": {"coordinates": pts}, "properties": {"track-length": "4200", "filtered ascend": "600"}}]}))
+                await pg.route("https://brouter.de/**", brouter)
+                cab = d["cabanes"][0]
+                await pg.evaluate(f"location.hash = '#c={cab['id']}'")
+                await pg.wait_for_timeout(600)
+                await pg.click("#dItin")
+                await pg.wait_for_timeout(300)
+                box = await pg.locator("#map").bounding_box()
+                await pg.mouse.click(box["x"] + box["width"]*0.3, box["y"] + box["height"]*0.75)
+                await pg.wait_for_timeout(900)
+                ok(await pg.is_visible("#itin svg.profil"), "itinéraire : le profil s'affiche après le point de départ")
+                await pg.mouse.click(box["x"] + box["width"]*0.45, box["y"] + box["height"]*0.3)
+                await pg.wait_for_timeout(900)
+                nb = demandes[-1].count("%7C") + demandes[-1].count("|") + 1 if demandes else 0
+                ok(await pg.locator(".etape-ic").count() == 1 and nb == 3, f"itinéraire : un clic ajoute un point de passage et le trajet passe par lui ({nb} points)")
+                z = await pg.locator("#itin svg.profil .zone").bounding_box()
+                await pg.mouse.move(z["x"] + z["width"]*0.5, z["y"] + z["height"]*0.5)
+                await pg.wait_for_timeout(200)
+                ok(await pg.evaluate("!document.querySelector('#itin .curseur').hidden") and "km" in await pg.evaluate("document.querySelector('#itin .curseur .bt').textContent"),
+                   "itinéraire : le curseur du profil indique distance et altitude, et suit le trajet sur la carte")
+                await pg.screenshot(path=str(CAPT / f"{nom}-itineraire.png"))
+                await pg.click("#itinSave")
+                await pg.wait_for_timeout(300)
+                ok(await pg.evaluate("JSON.parse(localStorage.getItem('cabanes-traces')).length") == 1, "itinéraire : « Enregistrer mon tracé » le garde")
+                await pg.evaluate("location.hash = '#profil'")
+                await pg.wait_for_timeout(400)
+                ok(await pg.locator(".traces-l li").count() == 1, "Mon carnet : le tracé apparaît dans « Mes tracés »")
             ok(not errs, "aucune erreur JavaScript" + (f" : {errs[:3]}" if errs else ""))
             await ctx.close()
         print("Compte en ligne (réponses du serveur simulées)")
