@@ -795,6 +795,18 @@ body.accueil-ouvert{overflow:hidden}
 #accueil .ac-frise button svg{width:12px;height:12px;fill:currentColor}
 #accueil .ac-frise .bas{grid-column:1/-1;display:flex;justify-content:space-between;font:700 10.5px "Nunito Sans",sans-serif;letter-spacing:.12em;text-transform:uppercase;color:rgba(35,57,45,.78)}
 #accueil #acRegion{font:italic 400 14px "Fraunces",serif;letter-spacing:0;text-transform:none;color:var(--forest)}
+/* Bouton « Passer côté Espagne » : posé sur la frise, l'arc dessine le survol */
+#accueil .ac-frise .ac-cote{position:absolute;right:10px;top:-22px;width:auto;height:auto;display:inline-flex;align-items:center;gap:8px;padding:9px 16px 9px 12px;
+  border-radius:99px;border:0;background:var(--or);color:#fff;font:800 13px "Nunito Sans",sans-serif;cursor:pointer;
+  box-shadow:0 6px 18px rgba(0,0,0,.25);transition:transform .25s,box-shadow .25s}
+#accueil .ac-frise .ac-cote svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:transform .6s}
+#accueil .ac-cote:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(0,0,0,.3)}
+#accueil .ac-cote:hover svg{transform:rotate(-12deg) scale(1.1)}
+#accueil.espagne .ac-cote svg{transform:scaleX(-1)}
+#accueil.survol .ac-cote svg{animation:acArc 1.2s ease-in-out infinite}
+@keyframes acArc{50%{transform:translateY(-3px) rotate(-20deg)}}
+#accueil .ac-depuis{position:absolute;left:12px;top:-20px;font:italic 400 13px "Fraunces",serif;color:var(--forest);background:rgba(244,237,223,.92);padding:3px 10px;border-radius:99px}
+#accueil.survol .ac-titre,#accueil.survol .ac-entrer,#accueil.survol .ac-heure{opacity:.25;transition:opacity .6s}
 #acBulle{position:absolute;transform:translate(-50%,-100%);background:var(--forest);color:#F4EDDF;padding:6px 10px;border-radius:10px;font-size:13px;pointer-events:none;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.25)}
 #acBulle b{display:block;font:600 14px "Fraunces",serif}#acBulle span{opacity:.85;font-size:12px}
 #accueil.sortie .ac-titre,#accueil.sortie .ac-entrer,#accueil.sortie .ac-heure,#accueil.sortie .ac-frise{opacity:0!important;transition:opacity .4s;animation:none}
@@ -807,6 +819,9 @@ body.accueil-ouvert{overflow:hidden}
   #accueil .ac-heure b{display:inline;font-size:28px}#accueil .ac-heure span{display:inline;margin-left:8px;font-size:15px}
   #accueil .ac-moments{margin-top:8px}#accueil .ac-moments button{padding:6px 8px;font-size:11.5px}
   #accueil .ac-entrer{left:0;right:0;top:auto;bottom:104px;justify-content:center}
-  #accueil .ac-frise{bottom:12px}
+  #accueil .ac-frise{bottom:12px;margin-top:0}
+  #accueil .ac-frise .ac-cote{top:-20px;padding:7px 12px 7px 9px;font-size:12px}#accueil .ac-frise .ac-cote svg{width:18px;height:18px}
+  #accueil .ac-depuis{display:none}
+  #accueil .ac-entrer{bottom:122px}
 }
 @media (prefers-reduced-motion: reduce){#accueil h1,#accueil .ac-titre p,#accueil .ac-entrer,#accueil .ac-heure,#accueil .ac-frise{animation-duration:.01s;animation-delay:0s}}

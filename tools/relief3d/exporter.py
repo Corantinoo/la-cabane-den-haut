@@ -16,8 +16,8 @@ ICI = Path(__file__).parent
 SORTIE = ICI.parent.parent / "public/relief"; SORTIE.mkdir(parents=True, exist_ok=True)
 d = np.load(Path(__file__).parent.parent / "relief" / "grille.npz")
 h = np.maximum(d["h"].astype(np.float32), 0); lon0 = float(d["lon0"]); lat1 = float(d["lat1"]); pas = float(d["pas"])
-# on garde la bande utile (42,15° → 43,45° N)
-j0 = int((lat1 - 43.45) / pas); j1 = int((lat1 - 42.15) / pas)
+# on garde la bande utile (41,50° → 43,45° N : le versant espagnol sert à la vue depuis l'Espagne)
+j0 = int((lat1 - 43.45) / pas); j1 = int((lat1 - 41.50) / pas)
 h = h[j0:j1]; lat1c = lat1 - j0 * pas
 PASM = 15.0
 img = np.clip(np.round(h / PASM), 0, 255).astype(np.uint8)
