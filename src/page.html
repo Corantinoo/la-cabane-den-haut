@@ -11,6 +11,9 @@
     <div class="ac-moments" role="group" aria-label="Voir la chaîne à un autre moment de la journée">
       <button type="button" data-moment="maintenant" aria-pressed="true">Maintenant</button><button type="button" data-moment="aube" aria-pressed="false">Aube</button><button type="button" data-moment="jour" aria-pressed="false">Jour</button><button type="button" data-moment="couchant" aria-pressed="false">Couchant</button><button type="button" data-moment="nuit" aria-pressed="false">Nuit</button>
     </div>
+    <div class="ac-moments ac-cotes" role="group" aria-label="Regarder la chaîne depuis la France ou depuis l'Espagne (la caméra survole les crêtes)">
+      <span class="lbl">Vue depuis</span><button type="button" data-cote="1" aria-pressed="true">France</button><button type="button" data-cote="-1" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 16c3-8 13-8 16 0"/><path d="M16.5 13.6 20 16l.6-4"/></svg>Espagne</button>
+    </div>
   </div>
   <div class="ac-entrer" data-evite><button class="ac-btn" id="acEntrer" type="button">Entrer sur la carte</button><button class="ac-btn clair" id="acCulture" type="button">Le coin culture</button></div>
   <div class="ac-frise" id="acFrise" data-evite>
@@ -19,10 +22,6 @@
     <button id="acOuest" type="button" aria-label="Longer la chaîne vers l'Atlantique"><svg aria-hidden="true" viewBox="0 0 10 10"><path d="M3 1l5 4-5 4z"/></svg></button>
     <button id="acPause" type="button" aria-pressed="false" aria-label="Mettre le défilement en pause">&#10074;&#10074;</button>
     <div class="bas"><span>Méditerranée</span><span id="acRegion"></span><span>Atlantique</span></div>
-    <button id="acCote" class="ac-cote" type="button" aria-label="Survoler la chaîne pour la regarder depuis l'Espagne">
-      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 17c3-9 15-9 18 0"/><path d="M17.5 14.5 21 17l.8-4.2"/></svg><span>Passer côté Espagne</span>
-    </button>
-    <small id="acDepuis" class="ac-depuis">Vue depuis la France</small>
   </div>
   <div id="acBulle" hidden></div>
 </section>

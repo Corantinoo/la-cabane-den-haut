@@ -443,7 +443,6 @@ function frise(){
   // flèche de gauche : vers ce qui est à gauche à l'écran (la Méditerranée depuis la France, l'Atlantique depuis l'Espagne)
   document.getElementById("acEst").onclick = () => { cam.auto = false; cam.repos = performance.now(); cam.cible = Math.max(U_MIN, Math.min(U_MAX, cam.cible + 40 * cote)); };
   document.getElementById("acOuest").onclick = () => { cam.auto = false; cam.repos = performance.now(); cam.cible = Math.max(U_MIN, Math.min(U_MAX, cam.cible - 40 * cote)); };
-  document.getElementById("acCote").onclick = basculer;
   const bp = document.getElementById("acPause"); bp.onclick = () => { cam.pause = !cam.pause; cam.auto = !cam.pause; bp.setAttribute("aria-pressed", cam.pause); bp.setAttribute("aria-label", cam.pause ? "Reprendre le défilement" : "Mettre le défilement en pause"); bp.innerHTML = cam.pause ? "&#9654;" : "&#10074;&#10074;"; };
   return maj;
 }
@@ -458,13 +457,11 @@ function basculer(){
   setTimeout(() => { ACC.classList.remove("survol"); cam.pause = false; cam.auto = true; cam.repos = performance.now(); }, SURVOL + 50);
 }
 function majCote(){
-  const es = cote < 0, b = document.getElementById("acCote"), [g, d] = es ? ["Atlantique", "Méditerranée"] : ["Méditerranée", "Atlantique"];
-  b.querySelector("span").textContent = es ? "Revenir côté France" : "Passer côté Espagne";
-  b.setAttribute("aria-label", es ? "Survoler la chaîne pour la regarder depuis la France" : "Survoler la chaîne pour la regarder depuis l'Espagne");
+  const es = cote < 0, [g, d] = es ? ["Atlantique", "Méditerranée"] : ["Méditerranée", "Atlantique"];
+  ACC.querySelectorAll("[data-cote]").forEach(b => b.setAttribute("aria-pressed", +b.dataset.cote === cote));
   const bas = document.querySelectorAll("#acFrise .bas span"); bas[0].textContent = g; bas[2].textContent = d;
   document.getElementById("acEst").setAttribute("aria-label", `Longer la chaîne vers ${g === "Atlantique" ? "l'Atlantique" : "la Méditerranée"}`);
   document.getElementById("acOuest").setAttribute("aria-label", `Longer la chaîne vers ${d === "Atlantique" ? "l'Atlantique" : "la Méditerranée"}`);
-  document.getElementById("acDepuis").textContent = es ? "Vue depuis l'Espagne" : "Vue depuis la France";
   majFrise = frise();
 }
 
@@ -546,6 +543,7 @@ function demarrer(){
   document.getElementById("acEntrer").onclick = () => entrer();
   document.getElementById("acCulture").onclick = () => entrer(null, "culture");
   ACC.querySelectorAll("[data-moment]").forEach(b => b.onclick = () => choisirMoment(b.dataset.moment));
+  ACC.querySelectorAll("[data-cote]").forEach(b => b.onclick = () => { if (+b.dataset.cote !== cote) basculer(); });
   setTimeout(() => document.getElementById("acEntrer").focus({preventScroll: true}), 50);
   fetch("relief/relief.json").then(r => r.json()).then(m => {
     META = m; Rp = META.repere; KX = 111.32 * Math.cos(Rp.lat0); KY = 110.57; NX = META.largeur; NY = META.hauteur; det = Rp.e[0]*Rp.n[1] - Rp.e[1]*Rp.n[0];
