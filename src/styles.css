@@ -746,6 +746,7 @@ a.ct-lien:hover{background:var(--panel-3)}
     border-radius:20px 20px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.2);transition:transform .25s ease;z-index:1100}
   .toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
   aside.panel.closed{transform:translateY(calc(100% - 50px))}
+  aside.panel.en-fiche{height:78%;transition:transform .25s ease,height .25s ease}
   .sheet-handle{display:flex;align-items:center;justify-content:center;gap:8px;height:46px;flex:none;border:0;background:transparent;cursor:pointer;color:var(--muted);font-weight:700;font-size:13px;width:100%;flex-direction:column}
   .sheet-handle::before{content:"";width:40px;height:5px;border-radius:3px;background:var(--line-2)}
   .placing-banner{white-space:normal;text-align:center;width:max-content;max-width:90%}
@@ -895,3 +896,35 @@ svg.profil .curseur .bt{fill:#F4EDDF;font:700 11px "Nunito Sans",sans-serif}
 .mod-groupes .chip b{margin-left:4px;font-weight:800}
 .mod-groupes .chip:disabled{opacity:.45;cursor:default}
 .mod-liens{margin:4px 0 0;display:flex;flex-wrap:wrap;gap:4px 10px}
+
+/* ---- Fiche en rubriques ---- */
+.det-titre{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.det-titre h3{margin:0}
+.coeur-fav.grand{width:40px;height:40px;margin:-4px -6px 0 0;background:var(--panel-2)}
+.coeur-fav.grand svg{width:22px;height:22px}
+.fiche-onglets{position:sticky;top:0;z-index:3;display:flex;gap:2px;margin:14px -2px 10px;padding:4px;border-radius:14px;background:var(--panel-2);overflow-x:auto;scrollbar-width:none}
+.fiche-onglets::-webkit-scrollbar{display:none}
+.fiche-onglets [role=tab]{flex:1 0 auto;min-height:38px;padding:6px 12px;border:0;border-radius:10px;background:transparent;color:var(--muted);font:700 13.5px/1.1 "Nunito Sans",sans-serif;cursor:pointer;white-space:nowrap}
+.fiche-onglets [role=tab][aria-selected=true]{background:var(--panel);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.fiche-onglets [role=tab]:focus-visible{outline:2px solid var(--or);outline-offset:-2px}
+.fiche-onglets .n{display:inline-grid;place-items:center;min-width:18px;height:18px;margin-left:4px;padding:0 5px;border-radius:9px;background:var(--forest);color:#F4EDDF;font-size:11px}
+.fo-panneau{outline:none;animation:foEntre .18s ease}
+@keyframes foEntre{from{opacity:.4;transform:translateY(3px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){.fo-panneau{animation:none}}
+.fo-panneau > .blk:first-child,.fo-panneau > .note-blk:first-child{margin-top:0}
+.acces-grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px 14px;margin:0 0 12px}
+.acces-grille div{display:grid;gap:1px}
+.acces-grille dt{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.acces-grille dd{margin:0;font-weight:700}
+.row-btn{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.voisines{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.voisines button{width:100%;display:flex;justify-content:space-between;gap:10px;align-items:baseline;padding:9px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:inherit;font:inherit;text-align:left;cursor:pointer}
+.voisines button:hover{border-color:var(--or)}
+.voisines button span{color:var(--muted);font-size:13px;white-space:nowrap}
+.sac .hint{margin-top:-4px}
+.avis-actions{margin-top:0}
+/* Repères de la fiche : la valeur peut passer sur deux lignes plutôt que d'être coupée */
+.det-stats .stat .v{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.12}
+@media (max-width:760px){ .det-stats .stat .v{font-size:16.5px} .det-stats{gap:6px} }
+.fo-panneau .blk,.fo-panneau .enbref,.fo-panneau .etat-row,.fo-panneau .mot{margin-top:18px}
+.fo-panneau > :first-child{margin-top:0}

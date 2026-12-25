@@ -52,7 +52,7 @@ const OPTIONS = {
   bois: ["Inconnu","Bois sur place","Un peu de bois","À monter soi-même"],
   eau: ["Inconnu","Source à côté","Source < 15 min","Torrent / lac","Pas d'eau"],
   couchage: ["Inconnu","Bat-flanc","Matelas","Lits","Au sol"],
-  ouverture: ["Inconnu","Toujours ouvert","Partie hiver ouverte","Fermé hors saison"],
+  ouverture: ["Inconnu","Toujours ouvert","Pastorale partagée","Pastorale hors estive","Partie hiver ouverte","Fermé hors saison"],
   reseau: ["Inconnu","Oui","Faible","Non"],
   difficulte: ["Inconnu","Facile","Moyen","Difficile","Très difficile"],
   balisage: ["Inconnu","Sentier balisé","Sentier non balisé","Hors sentier"],
@@ -67,6 +67,18 @@ const EQUIP = [["eauPotable","Eau potable"],["hiver","Adaptée à l'hiver"],["fo
   ["riviere","Rivière / torrent à proximité"],["electricite","Électricité (prises, éclairage)"]];
 const WARN = [["patous","Patous / troupeaux l'été"],["frequentee","Très fréquentée"],["expose","Accès exposé (avalanche, passage aérien)"],["rongeurs","Souris / rongeurs"]];
 const SAISONS = [["printemps","Printemps"],["ete","Été"],["automne","Automne"],["hiver","Hiver"]];
+/* Ouverture : [repère court, phrase complète]. « Pastorale » = cabane de berger dont une partie (ou tout, hors estive) reste aux randonneurs */
+const OUVERTURE = {
+  "Toujours ouvert": ["Toute l'année", "Ouverte toute l'année"],
+  "Pastorale partagée": ["Pastorale", "Cabane pastorale : une partie reste libre quand le berger est là"],
+  "Pastorale hors estive": ["Hors estive", "Cabane pastorale : libre hors estive seulement, le berger l'occupe l'été"],
+  "Partie hiver ouverte": ["Local d'hiver", "Gardée en saison ; un local d'hiver reste ouvert le reste de l'année"],
+  "Fermé hors saison": ["En saison", "Gardée en saison, fermée le reste de l'année"]
+};
+/* « Toutes saisons » : bonne en été comme en hiver (printemps et automne, entre les deux, vont de soi) */
+const toutesSaisons = c => c.saisons.includes("ete") && c.saisons.includes("hiver");
+const texteSaisons = c => toutesSaisons(c) ? "Toutes saisons" : SAISONS.filter(([k]) => c.saisons.includes(k)).map(([,l]) => l).join(", ");
+const ouverteAnnee = c => ["Toujours ouvert", "Partie hiver ouverte", "Pastorale partagée"].includes(c.ouverture);
 const DIFF = ["Facile","Moyen","Difficile","Très difficile"];
 
 const F_EQUIP = [
@@ -75,7 +87,7 @@ const F_EQUIP = [
   ["eauProche","Point d'eau proche", c => aEau(c)],
   ["eauPotable","Eau potable", c => !!c.equip.eauPotable],
   ["hiver","Adaptée à l'hiver", c => !!c.equip.hiver || c.ouverture === "Partie hiver ouverte"],
-  ["toujours","Toujours ouverte", c => c.ouverture === "Toujours ouvert" || c.ouverture === "Partie hiver ouverte"],
+  ["toujours","Ouverte toute l'année", c => ouverteAnnee(c)],
   ["foret","Forêt", c => !!c.equip.foret],
   ["lac","Lac", c => !!c.equip.lac],
   ["vue","Belle vue", c => !!c.equip.vue || (c.crit.cadre||0) >= 4],
@@ -99,7 +111,7 @@ const F_EVITER = [
   ["expose","Accès non exposé", c => !c.warn.expose],
   ["rongeurs","Sans rongeurs", c => !c.warn.rongeurs],
   ["delabre","Pas délabrée", c => c.etat !== "Délabré"],
-  ["berger","Sans berger l'été", c => !c.berger]
+  ["berger","Sans berger l'été", c => !c.berger && !/^Pastorale/.test(c.ouverture)]
 ];
 
 const EXEMPLES = [
@@ -261,6 +273,9 @@ function migrer(c){
     if (XL_RIVIERE.has(k) && c.equip.riviere == null) c.equip.riviere = true;
     c.v4 = 1;
   }
+  /* v5 : une cabane de berger « toujours ouverte » devient « pastorale, partie libre » (une seule fois : un choix fait ensuite est respecté) */
+  if (c.v5 !== 1){ if (c.ouverture === "Toujours ouvert" && (c.berger || c.type === "Cabane pastorale")) c.ouverture = "Pastorale partagée"; c.v5 = 1; }
+  if (!OPTIONS.ouverture.includes(c.ouverture)) c.ouverture = "Inconnu";
   return c;
 }
 const XL_BERGER = new Set(["llassies","pradettes","lhurs","caraussans","barlonguere","port-urets","col-terme","sarnes","etang-tort","prat-baillat","cuyalar-lagne","lapassa","saoutelle","caillaous","ansabere","bassia","esquierry","rat"]);
@@ -390,7 +405,7 @@ function passe(c, f){
   if (f.placesMin != null && (c.places == null || c.places < f.placesMin)) return false;
   for (const k of f.equip){ const d = F_EQUIP.find(x=>x[0]===k); if (d && !d[2](c)) return false; }
   for (const k of f.eviter){ const d = F_EVITER.find(x=>x[0]===k); if (d && !d[2](c)) return false; }
-  if (f.saisons.length && !f.saisons.every(s => c.saisons.includes(s))) return false;
+  if (f.saisons.length && !f.saisons.every(s => s === "toutes" ? toutesSaisons(c) : c.saisons.includes(s))) return false;
   if (f.massif && c.massif !== f.massif) return false;
   return true;
 }
@@ -426,7 +441,7 @@ function filtresActifs(){
   if (f.balisage) a.push([f.balisage === "nonhors" ? "Non balisé" : "Balisé", rm(()=>f.balisage="")]);
   if (f.placesMin != null) a.push([`≥ ${f.placesMin} places`, rm(()=>f.placesMin=null)]);
   f.equip.forEach(k => { const d = F_EQUIP.find(x=>x[0]===k); if (d) a.push([d[1], rm(()=>f.equip = f.equip.filter(x=>x!==k))]); });
-  f.saisons.forEach(k => { const d = SAISONS.find(x=>x[0]===k); if (d) a.push([d[1], rm(()=>f.saisons = f.saisons.filter(x=>x!==k))]); });
+  f.saisons.forEach(k => { const d = [["toutes","Toutes saisons"], ...SAISONS].find(x=>x[0]===k); if (d) a.push([d[1], rm(()=>f.saisons = f.saisons.filter(x=>x!==k))]); });
   f.eviter.forEach(k => { const d = F_EVITER.find(x=>x[0]===k); if (d) a.push([d[1], rm(()=>f.eviter = f.eviter.filter(x=>x!==k))]); });
   if (f.massif) a.push([f.massif, rm(()=>f.massif="")]);
   return a;
@@ -434,7 +449,7 @@ function filtresActifs(){
 const chipsHtml = (list, attr) => list.map(([k,l]) => `<button type="button" class="chip" data-${attr}="${esc(k)}">${esc(l)}</button>`).join("");
 $("#fTypes").innerHTML = OPTIONS.type.map(t => `<button type="button" class="chip" data-t="${esc(t)}">${esc(t)}</button>`).join("");
 $("#fEquip").innerHTML = chipsHtml(F_EQUIP, "e");
-$("#fSaisons").innerHTML = chipsHtml(SAISONS, "s");
+$("#fSaisons").innerHTML = chipsHtml([["toutes","Toutes saisons"], ...SAISONS], "s");
 $("#fEviter").innerHTML = chipsHtml(F_EVITER, "v");
 $("#fDiffMax").innerHTML = `<option value="">Peu importe</option>` + DIFF.map(d => `<option>${d}</option>`).join("");
 const toggleArr = (arr, v) => arr.includes(v) ? arr.filter(x=>x!==v) : [...arr, v];
@@ -620,6 +635,7 @@ function montrerVue(v){
   vueCourante = v;
   if (v !== "liste" && $("#pageCarte").classList.contains("replie")) replierListe(false);
   for (const [nom, id] of Object.entries(VUES)) $(id).hidden = (nom !== v);
+  $("#panel").classList.toggle("en-fiche", v === "detail");
   if (v !== "liste") $("#panel").classList.remove("closed");
   majTrace(); majHash();
 }
@@ -652,9 +668,7 @@ function faitsHtml(c){
   else if (c.equip.eauPotable) it("i-eau", "Eau potable");
   const couch = {"Bat-flanc":"Couchage sur bat-flanc","Matelas":"Matelas","Lits":"Lits","Au sol":"Couchage au sol"}[c.couchage];
   if (couch || c.places) it("i-lit", [couch, c.places ? `${c.places} place${c.places>1?"s":""}` : ""].filter(Boolean).join(", "));
-  const ouv = {"Toujours ouvert":"Ouverte toute l'année","Partie hiver ouverte":"Partie hiver ouverte toute l'année","Fermé hors saison":"Fermée hors saison"}[c.ouverture];
-  if (ouv) it("i-cle", ouv, c.ouverture === "Fermé hors saison");
-  if (c.berger) it("i-berger", "Occupée l'été par un berger");
+  if (c.berger && !/^Pastorale/.test(c.ouverture)) it("i-berger", "Un berger l'occupe l'été");
   const res = {"Oui":"Réseau téléphone","Faible":"Réseau faible","Non":"Pas de réseau"}[c.reseau];
   if (res) it("i-signal", res, c.reseau === "Non");
   return li.length ? `<ul class="faits">${li.join("")}</ul>` : "";
@@ -710,6 +724,41 @@ $("#vueDetail").addEventListener("keydown", e => {
   const l = e.target.closest(".carr-add"); if (l && (e.key === "Enter" || e.key === " ")){ e.preventDefault(); l.querySelector("input").click(); }
 });
 
+/* ---- Les rubriques de la fiche : on garde la page courte, on va chercher le détail ---- */
+let ficheOnglet = "essentiel", ficheCid = null;
+function choisirOnglet(k){
+  ficheOnglet = k;
+  document.querySelectorAll("#detail [data-fong]").forEach(b => { const on = b.dataset.fong === k; b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1; });
+  document.querySelectorAll("#detail .fo-panneau").forEach(p => p.hidden = p.id !== "fo-" + k);
+}
+/* « Dans ton sac » : ce que la fiche implique pour ta préparation, déduit de ce qu'on sait de la cabane */
+function sacHtml(c){
+  const l = [];
+  if (c.eau === "Pas d'eau") l.push(["i-eau", "Toute ton eau, ou de quoi faire fondre la neige l'hiver : pas d'eau à proximité"]);
+  else if (c.eau === "Torrent / lac") l.push(["i-eau", "De quoi traiter l'eau (filtre ou pastilles) : elle vient du torrent ou du lac"]);
+  else if (c.eau === "Inconnu") l.push(["i-eau", "Un peu d'eau d'avance : aucune source n'est confirmée"]);
+  if (aFeu(c) && c.bois === "À monter soi-même") l.push(["i-bois", "Un peu de bois sec si tu veux une flambée : il n'y en a pas sur place"]);
+  if (!aFeu(c) && (c.alt || 0) >= 1600) l.push(["i-neige", "Un duvet bien chaud : pas de chauffage" + (c.alt ? ", et on est à " + fmtAlt(c.alt) : "")]);
+  if (["Bat-flanc", "Au sol", "Inconnu"].includes(c.couchage)) l.push(["i-lit", c.couchage === "Inconnu" ? "Un matelas de sol, au cas où" : "Un matelas de sol : couchage " + (c.couchage === "Au sol" ? "au sol" : "sur bat-flanc")]);
+  if (c.places && c.places <= 4) l.push(["i-toit", `Une solution de repli (tente, bivouac) : ${c.places} place${c.places > 1 ? "s" : ""} seulement`]);
+  else if (/^Pastorale/.test(c.ouverture) || c.berger) l.push(["i-berger", "Un plan B en estive : la partie du berger n'est pas pour toi"]);
+  if (c.warn.patous) l.push(["i-berger", "De la patience avec les troupeaux : contourne-les, ne t'approche pas des patous"]);
+  if (c.reseau === "Non" || c.reseau === "Inconnu") l.push(["i-signal", "Ton itinéraire laissé à un proche : " + (c.reseau === "Non" ? "pas de réseau là-haut" : "le réseau n'est pas garanti")]);
+  l.push(["i-feuille", "Une frontale, et un sac pour redescendre tous tes déchets"]);
+  return `<div class="blk sac"><h4>Dans ton sac</h4><p class="hint">D'après la fiche. La liste complète est dans le <button class="linkbtn" type="button" data-page="guide">guide</button>.</p>
+    <ul class="faits">${l.map(([ic, t]) => `<li><svg aria-hidden="true"><use href="#${ic}"/></svg><span>${esc(t)}</span></li>`).join("")}</ul></div>`;
+}
+/* Cabanes voisines : pour une itinérance ou un plan B, les trois plus proches à vol d'oiseau */
+const CAP = ["nord", "nord-est", "est", "sud-est", "sud", "sud-ouest", "ouest", "nord-ouest"];
+function voisinesHtml(c){
+  if (c.lat == null) return "";
+  const l = cabanes.filter(x => x.id !== c.id && x.lat != null && !estFermee(x)).map(x => ({x, d: hav([c.lat, c.lng], [x.lat, x.lng])})).sort((a, b) => a.d - b.d).slice(0, 3);
+  if (!l.length) return "";
+  const cap = x => { const r = Math.PI / 180, y = Math.sin((x.lng - c.lng) * r) * Math.cos(x.lat * r), z = Math.cos(c.lat * r) * Math.sin(x.lat * r) - Math.sin(c.lat * r) * Math.cos(x.lat * r) * Math.cos((x.lng - c.lng) * r);
+    return CAP[Math.round(((Math.atan2(y, z) / r + 360) % 360) / 45) % 8]; };
+  return `<div class="blk"><h4>Cabanes voisines <span class="lc">à vol d'oiseau</span></h4><ul class="voisines">${l.map(({x, d}) => `<li><button type="button" data-voisine="${esc(x.id)}">
+    <b>${esc(x.nom)}</b><span>${fmtKm(Math.round(d / 100) / 10)} au ${cap(x)}${x.alt != null && c.alt != null ? ` · ${x.alt >= c.alt ? "+" : "−"}${Math.abs(Math.round(x.alt - c.alt))} m` : ""}</span></button></li>`).join("")}</ul></div>`;
+}
 function rendreDetail(){
   const c = cabanes.find(x=>x.id===selId);
   if (!c){ montrerVue("liste"); return; }
@@ -762,59 +811,88 @@ function rendreDetail(){
       <div class="act no-partage"><button class="linkbtn" type="button" data-vedit="${esc(v.id)}">Modifier</button><button class="linkbtn" type="button" data-vdel="${esc(v.id)}">Supprimer</button></div></div>`;
   };
   const src = c.lien ? (/refuges\.info/.test(c.lien) ? "refuges.info" : /pyrenees-refuges/.test(c.lien) ? "pyrenees-refuges.com" : c.lien.replace(/^https?:\/\/(www\.)?/,"").split("/")[0]) : "";
+  const ouv = OUVERTURE[c.ouverture], saisonsTxt = texteSaisons(c);
+  if (ouv) stats.push(["Ouverture", ouv[0]]);
+  const nAvis = (c.avisV || []).length + (c.sigV || []).length + (modePartage ? visites.length : 0);
+  const releveRecent = !!(c.verif_releve && !c.verif_alerte && moisVerif(c.verif_releve.date) && (!dEtat || dEtat.slice(0,7) < c.verif_releve.date));
+  /* L'état tient en une ligne : l'état constaté s'il est connu, sinon le dernier signalement public, sinon « pas encore signalé » */
+  const etatHtml = c.etat !== "Inconnu"
+    ? `<span class="etat-pill ${classeEtat(c.etat)}">État : ${esc(c.etat.toLowerCase())}${dEtat ? ` · constaté en ${moisAnnee(dEtat)}` : " · non daté"}</span>${releveRecent ? `<p class="releve">Signalé depuis, en ${moisVerif(c.verif_releve.date)} : ${esc(c.verif_releve.texte)}.</p>` : ""}`
+    : releveRecent ? `<p class="releve"><b>Dernier état signalé</b>, ${moisVerif(c.verif_releve.date)} : ${esc(c.verif_releve.texte)}.</p>`
+    : c.verif_alerte ? "" : `<span class="etat-pill inconnu">État pas encore signalé</span>`;
+  const accesGrille = [["Départ", c.depart], ["Durée", c.duree], ["Distance", c.dist != null ? fmtKm(c.dist) : ""], ["Dénivelé", c.dplus != null ? "+" + c.dplus + " m" : ""],
+    ["Difficulté", c.difficulte !== "Inconnu" ? c.difficulte : ""], ["Balisage", c.balisage !== "Inconnu" ? c.balisage : ""]].filter(([,v]) => v);
+  if (ficheCid !== c.id){ ficheOnglet = "essentiel"; ficheCid = c.id; }
+  const ONGLETS = [["essentiel", "L'essentiel"], ["surplace", "Sur place"], ["yaller", "Y aller"], ["avis", nAvis ? `Avis <span class="n">${nAvis}</span>` : "Avis"]];
+  const panneau = (k, html) => `<div class="fo-panneau" id="fo-${k}" role="tabpanel" aria-labelledby="fot-${k}" tabindex="0"${ficheOnglet === k ? "" : " hidden"}>${html}</div>`;
   $("#detail").innerHTML = `
     <div id="detHero" class="det-hero"></div>
     <div class="det-top">
       <div class="kicker">${esc(c.type)}${c.massif?" · "+esc(c.massif):""}</div>
-      <h3>${c.coeur?'<span class="coeur" title="Coup de cœur" aria-label="Coup de cœur">♥</span> ':""}${esc(c.nom)}</h3>
+      <div class="det-titre"><h3>${c.coeur?'<span class="coeur" title="Coup de cœur" aria-label="Coup de cœur">♥</span> ':""}${esc(c.nom)}</h3>${modePartage ? coeurBtn(c, true) : ""}</div>
       <div class="det-tags">${tagStatut(c)}${c.exemple?'<span class="tag ex">exemple</span>':""}${c.partageePar?`<span class="tag">partagée par ${esc(c.partageePar)}</span>`:""}</div>
     </div>
     ${stats.length ? `<div class="det-stats" style="grid-template-columns:repeat(${stats.length},minmax(0,1fr))">${stats.map(([l,v]) => `<div class="stat"><div class="l">${l}</div><div class="v">${esc(v)}</div></div>`).join("")}</div>` : ""}
     ${c.verif_alerte ? `<div class="alerte-blk" role="note"><svg aria-hidden="true"><use href="#i-info"/></svg><div><b>${({fermee:"Signalée fermée", degradee:"Signalée dégradée", prudence:"À vérifier avant de partir"})[nivAlerte(c)]}</b>
       <p>${esc(c.verif_alerte.texte.charAt(0).toUpperCase() + c.verif_alerte.texte.slice(1))}.</p>${moisVerif(c.verif_alerte.date) ? `<p class="hint">Dernier signalement : ${moisVerif(c.verif_alerte.date)}, d'après ${esc(c.verif_source || "les fiches publiques")}.</p>` : ""}
       ${estFermee(c) ? `<p>Ne compte pas dessus pour dormir : prévois une solution de repli. Tu y es passé et elle est ouverte ? Signale-le, la fiche sera mise à jour.</p>` : ""}</div></div>` : ""}
-    ${blocNote}
-    ${modePartage && c.verif_desc ? `<div class="enbref"><h4>En bref</h4><p>${esc(c.verif_desc)}</p>
-      <p class="src">Résumé d'après ${esc(c.verif_source || "les fiches publiques")} et les avis des randonneurs${c.verif_releve && moisVerif(c.verif_releve.date) ? `, jusqu'à ${moisVerif(c.verif_releve.date)}` : ""}. Le lien vers la fiche d'origine est plus bas.</p></div>` : ""}
-    ${accesLigne ? `<p class="acces-line">${accesLigne}${c.trace ? " · tracé sur la carte" : ""}</p>` : ""}
     <div class="det-actions">
       <button class="btn primary no-partage" type="button" id="dRetour"><svg><use href="#i-check"/></svg>${c.statut==="afaire"?"J'y suis allé":"Donner mon avis"}</button>
       <button class="btn ghost no-partage" type="button" id="dEdit">Modifier</button>
       <button class="btn ${modePartage?"primary":"ghost"}" type="button" id="dItin"><svg><use href="#i-route"/></svg>Itinéraire</button>
-      <button class="btn ghost" type="button" id="dMeteo">Météo</button>
-      <button class="btn ghost partage-only${fav ? " fav-on" : ""}" type="button" id="dFav" aria-pressed="${fav}"><svg><use href="#${fav?"i-garde":"i-garder"}"/></svg>${fav?"Dans mes favoris":"Favori"}</button>
+      <button class="btn ghost" type="button" id="dMeteo"><svg><use href="#i-soleil"/></svg>Météo</button>
       <button class="btn ghost" type="button" id="dShare"><svg><use href="#i-share"/></svg>Partager</button>
-      ${c.lien ? `<a class="btn ghost" href="${esc(c.lien)}" target="_blank" rel="noopener" title="Ouvrir la fiche ${esc(src)} dans un nouvel onglet">Fiche ${esc(src)} <span aria-hidden="true">↗</span></a>` : ""}
-      ${c.lat != null ? `<button class="btn ghost" type="button" id="d3D"><svg><use href="#i-sommet"/></svg>Vue 3D</button>` : ""}
     </div>
-    ${c.approx ? `<p class="voir">Position approximative, à environ 1 km : cette cabane est fragile, on ne publie pas son point exact.</p>` : ""}
-    ${c.lat != null && !c.approx ? `<p class="voir">Voir le point exact : <a href="${lienGoogleMaps(c)}" target="_blank" rel="noopener">Google Maps ↗</a> · <a href="${lienGoogleEarth(c)}" target="_blank" rel="noopener">Google Earth ↗</a></p>` : ""}
-    ${c.statut==="afaire" && !modePartage ? `<div class="blk"><h4>Mon envie</h4><div>${c.envie?etoiles(c.envie):'<span class="hint">Pas encore notée</span>'}</div></div>` : ""}
-    <div class="blk"><h4>Sur place</h4>
-      ${faitsHtml(c) || `<p class="hint">Pas encore d'information sur l'équipement.</p>`}
-      ${eq.length || wa.length ? `<div class="pills">${eq.join("")}${wa.join("")}</div>` : ""}
-    </div>
-    <div class="etat-row">
-      ${c.verif_releve && !c.verif_alerte && moisVerif(c.verif_releve.date) && (!dEtat || dEtat.slice(0,7) < c.verif_releve.date) ? `<p class="releve">Dernier état signalé en ${moisVerif(c.verif_releve.date)} : ${esc(c.verif_releve.texte)}.</p>` : ""}
-      <span class="etat-pill ${classeEtat(c.etat)}">${c.etat === "Inconnu" ? "État inconnu" : "État : " + esc(c.etat.toLowerCase())}${c.etat !== "Inconnu" ? (dEtat ? ` · constaté en ${moisAnnee(dEtat)}` : " · non daté") : ""}</span>
-      <button class="linkbtn partage-only" type="button" id="dSignal"><svg width="14" height="14" aria-hidden="true" style="vertical-align:-2px"><use href="#i-flag"/></svg> Signaler l'état</button>
-      <button class="linkbtn partage-only" type="button" id="dAvis">Donner mon avis ou corriger la fiche</button>
-    </div>
-    ${motBlk}
-    ${avisVHtml(c)}
-    ${sa.length ? `<div class="blk"><h4>Saisons recommandées</h4><div class="pills">${sa.join("")}</div></div>` : ""}
-    <div class="blk" id="blkMeteo"><h4>Météo à la cabane <span class="lc">${c.alt!=null?"calculée pour "+fmtAlt(c.alt):""}</span></h4><div id="meteo"><p class="hint">Chargement des prévisions…</p></div></div>
-    ${visites.length || !modePartage ? `<div class="blk"><h4>${P("Mes avis", "Avis de " + OUVREUR)} <span class="lc">${visites.length||""}</span></h4>
-      ${visites.length ? visites.map(passage).join("") : `<p class="hint">Aucun retour pour l'instant.${c.statut==="afaire" ? " Quand tu y seras allé, clique sur « J'y suis allé »." : " Ajoute ta première sortie : sa date servira d'« état constaté »."}</p>`}
-    </div>` : ""}
-    ${!modePartage ? `<div class="prive"><h4 class="kicker" style="margin:0">Privé, jamais publié par défaut</h4>${c.notes ? `<p class="notes">${esc(c.notes)}</p>` : `<p class="hint">Pas de notes privées.</p>`}</div>`
-      : `${c.notes ? `<div class="blk"><h4>Notes</h4><p class="notes">${esc(c.notes)}</p></div>` : ""}`}`;
+    <div class="fiche-onglets" role="tablist" aria-label="Rubriques de la fiche">${ONGLETS.map(([k, l]) => `<button type="button" role="tab" id="fot-${k}" data-fong="${k}" aria-controls="fo-${k}" aria-selected="${ficheOnglet === k}" tabindex="${ficheOnglet === k ? 0 : -1}">${l}</button>`).join("")}</div>
+    ${panneau("essentiel", `
+      ${blocNote}
+      ${modePartage && c.verif_desc ? `<div class="enbref"><h4>En bref</h4><p>${esc(c.verif_desc)}</p>
+        <p class="src">D'après ${esc(c.verif_source || "les fiches publiques")} et les avis des randonneurs${c.verif_releve && moisVerif(c.verif_releve.date) ? `, jusqu'à ${moisVerif(c.verif_releve.date)}` : ""}.</p></div>` : ""}
+      <div class="blk ouv-blk"><h4>Ouverture et saisons</h4><ul class="faits">
+        <li${c.ouverture === "Fermé hors saison" ? ' class="na"' : ""}><svg aria-hidden="true"><use href="#i-cle"/></svg><span>${ouv ? esc(ouv[1]) : "Ouverture pas encore précisée"}</span></li>
+        ${c.berger && !/^Pastorale/.test(c.ouverture) ? `<li><svg aria-hidden="true"><use href="#i-berger"/></svg><span>Un berger l'occupe l'été</span></li>` : ""}
+        <li><svg aria-hidden="true"><use href="#i-${toutesSaisons(c) ? "soleil" : c.saisons.includes("hiver") ? "neige" : "soleil"}"/></svg><span>${saisonsTxt ? "Conseillée : " + esc(saisonsTxt.charAt(0).toLowerCase() + saisonsTxt.slice(1)) : "Saison conseillée pas encore précisée"}</span></li>
+      </ul></div>
+      <div class="etat-row">${etatHtml}<button class="linkbtn partage-only" type="button" id="dSignal"><svg width="14" height="14" aria-hidden="true" style="vertical-align:-2px"><use href="#i-flag"/></svg> Signaler l'état</button></div>
+      ${c.statut==="afaire" && !modePartage ? `<div class="blk"><h4>Mon envie</h4><div>${c.envie?etoiles(c.envie):'<span class="hint">Pas encore notée</span>'}</div></div>` : ""}
+      ${motBlk}
+      <div id="detSorties"></div>
+      ${!modePartage ? `<div class="prive"><h4 class="kicker" style="margin:0">Privé, jamais publié par défaut</h4>${c.notes ? `<p class="notes">${esc(c.notes)}</p>` : `<p class="hint">Pas de notes privées.</p>`}</div>` : ""}`)}
+    ${panneau("surplace", `
+      <div class="blk"><h4>Sur place</h4>
+        ${faitsHtml(c) || `<p class="hint">Pas encore d'information sur l'équipement.</p>`}
+        ${eq.length || wa.length ? `<div class="pills">${eq.join("")}${wa.join("")}</div>` : ""}
+      </div>
+      ${sacHtml(c)}
+      ${modePartage && c.notes ? `<div class="blk"><h4>Notes</h4><p class="notes">${esc(c.notes)}</p></div>` : ""}`)}
+    ${panneau("yaller", `
+      <div class="blk"><h4>L'accès</h4>
+        ${accesGrille.length ? `<dl class="acces-grille">${accesGrille.map(([l, v]) => `<div><dt>${l}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>` : `<p class="hint">Pas encore de détail sur l'accès. Dessine le tien avec « Itinéraire » : tu peux l'enregistrer et l'exporter en GPX.</p>`}
+        ${c.trace ? `<p class="hint">Le tracé de ${OUVREUR} s'affiche avec « Itinéraire ».</p>` : ""}
+        <div class="row-btn"><button class="btn soft sm" type="button" data-itin2><svg><use href="#i-route"/></svg>Tracer l'itinéraire</button>${c.lat != null ? `<button class="btn soft sm" type="button" id="d3D"><svg><use href="#i-sommet"/></svg>Vue 3D</button>` : ""}</div>
+        ${c.approx ? `<p class="voir">Position approximative, à environ 1 km : cette cabane est fragile, on ne publie pas son point exact.</p>` : ""}
+        <p class="voir">${[c.lat != null && !c.approx ? `<a href="${lienGoogleMaps(c)}" target="_blank" rel="noopener">Google Maps ↗</a> · <a href="${lienGoogleEarth(c)}" target="_blank" rel="noopener">Google Earth ↗</a>` : "",
+          c.lien ? `<a href="${esc(c.lien)}" target="_blank" rel="noopener">Fiche ${esc(src)} ↗</a>` : ""].filter(Boolean).join(" · ")}</p>
+      </div>
+      ${voisinesHtml(c)}
+      <div class="blk" id="blkMeteo"><h4>Météo à la cabane <span class="lc">${c.alt!=null?"calculée pour "+fmtAlt(c.alt):""}</span></h4><div id="meteo"><p class="hint">Chargement des prévisions…</p></div></div>`)}
+    ${panneau("avis", `
+      <div class="row-btn avis-actions"><button class="btn soft sm partage-only" type="button" id="dAvis"><svg><use href="#i-plume"/></svg>Donner mon avis ou corriger la fiche</button></div>
+      ${avisVHtml(c)}
+      ${visites.length || !modePartage ? `<div class="blk"><h4>${P("Mes avis", "Avis de " + OUVREUR)} <span class="lc">${visites.length||""}</span></h4>
+        ${visites.length ? visites.map(passage).join("") : `<p class="hint">Aucun retour pour l'instant.${c.statut==="afaire" ? " Quand tu y seras allé, clique sur « J'y suis allé »." : " Ajoute ta première sortie : sa date servira d'« état constaté »."}</p>`}
+      </div>` : ""}
+      ${!nAvis && modePartage ? `<p class="hint">Pas encore d'avis de randonneur. Tu y as dormi ? Le tien sera le premier.</p>` : ""}`)}`;
   $("#dRetour").onclick = () => ouvrirRetour(c.id);
   $("#dEdit").onclick = () => ouvrirFiche(c);
   $("#dItin").onclick = () => ouvrirItin(c.id);
-  $("#dMeteo").onclick = () => $("#blkMeteo").scrollIntoView({behavior:"smooth", block:"start"});
-  $("#dFav").onclick = () => { if (favoris.has(c.id)) favoris.delete(c.id); else favoris.add(c.id); sauverFavoris(); rendreDetail();
-    toast(favoris.has(c.id) ? "Gardée dans tes favoris (filtre « Mes favoris »)" : "Retirée de tes favoris"); };
+  $("#dMeteo").onclick = () => { choisirOnglet("yaller"); $("#blkMeteo").scrollIntoView({behavior:"smooth", block:"start"}); };
+  const it2 = $("#detail [data-itin2]"); if (it2) it2.onclick = () => ouvrirItin(c.id);
+  document.querySelectorAll("#detail [data-fong]").forEach(b => { b.onclick = () => choisirOnglet(b.dataset.fong);
+    b.onkeydown = e => { const l = [...document.querySelectorAll("#detail [data-fong]")], i = l.indexOf(b);
+      const j = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 : e.key === "Home" ? 0 : e.key === "End" ? l.length - 1 : null;
+      if (j == null) return; e.preventDefault(); const n = l[(j + l.length) % l.length]; choisirOnglet(n.dataset.fong); n.focus(); }; });
+  $("#detail").querySelectorAll("[data-voisine]").forEach(b => b.onclick = () => ouvrirDetail(b.dataset.voisine, true));
   $("#dShare").onclick = () => modePartage ? partagerLien(c) : ouvrirPartage("une", c.id);
   $("#dSignal").onclick = () => signalerEtat(c);
   $("#dAvis").onclick = () => donnerAvis(c);
@@ -1214,10 +1292,15 @@ $("#itinSave").addEventListener("click", () => {
 });
 
 /* ---- Édition ---- */
-["type","etat","chauffage","bois","eau","couchage","ouverture","reseau","difficulte","balisage"].forEach(k => selectOpts($("#f-"+k), OPTIONS[k]));
+["type","etat","chauffage","bois","eau","couchage","reseau","difficulte","balisage"].forEach(k => selectOpts($("#f-"+k), OPTIONS[k]));
+const optionsOuverture = () => OPTIONS.ouverture.map(o => `<option value="${esc(o)}">${esc(o === "Inconnu" ? "Non précisée" : OUVERTURE[o][1])}</option>`).join("");
+$("#f-ouverture").innerHTML = optionsOuverture();
 $("#f-equip").innerHTML = EQUIP.map(([k,l]) => `<label class="ck"><input type="checkbox" id="eq-${k}"> ${esc(l)}</label>`).join("");
 $("#f-warn").innerHTML = WARN.map(([k,l]) => `<label class="ck"><input type="checkbox" id="wa-${k}"> ${esc(l)}</label>`).join("");
-$("#f-saisons").innerHTML = SAISONS.map(([k,l]) => `<label class="ck"><input type="checkbox" id="sa-${k}"> ${l}</label>`).join("");
+$("#f-saisons").innerHTML = `<label class="ck"><input type="checkbox" id="sa-toutes"> <b>Toutes saisons</b></label>` + SAISONS.map(([k,l]) => `<label class="ck"><input type="checkbox" id="sa-${k}"> ${l}</label>`).join("");
+const majToutes = () => { $("#sa-toutes").checked = SAISONS.every(([k]) => $("#sa-" + k).checked) || ($("#sa-ete").checked && $("#sa-hiver").checked); };
+$("#sa-toutes").addEventListener("change", e => { SAISONS.forEach(([k]) => $("#sa-" + k).checked = e.target.checked); });
+SAISONS.forEach(([k]) => $("#sa-" + k).addEventListener("change", majToutes));
 const envieW = rateWidget($("#f-envie"), "Envie sur 5");
 const potW = rateWidget($("#f-potentiel"), "Potentiel estimé sur 5");
 const critF = {}, critR = {};
@@ -1241,7 +1324,7 @@ function ouvrirFiche(c){
   if (!OPTIONS.type.includes(edition.type)) $("#f-type").value = "Autre";
   EQUIP.forEach(([k]) => $("#eq-"+k).checked = !!edition.equip[k]);
   WARN.forEach(([k]) => $("#wa-"+k).checked = !!edition.warn[k]);
-  SAISONS.forEach(([k]) => $("#sa-"+k).checked = edition.saisons.includes(k));
+  SAISONS.forEach(([k]) => $("#sa-"+k).checked = edition.saisons.includes(k)); majToutes();
   $("#f-coeur").checked = !!edition.coeur;
   envieW.set(edition.envie||0); potW.set(edition.potentiel||0); ressF.set(edition.ressenti||0); $("#f-berger").checked = !!edition.berger;
   CRITERES.forEach(([k]) => critF[k].set(edition.crit[k]||0));
@@ -2127,7 +2210,8 @@ async function envoyerPart(e){
     prop: [`Proposition de cabane pour ${SITE.nom}`, "", `Nom : ${val("#p-nom")}`, val("#p-massif") ? `Massif : ${val("#p-massif")}` : "", val("#p-alt") ? `Altitude : ${val("#p-alt")} m` : "",
       propPos ? `Position : ${fmtPos(propPos)}` : "", val("#p-lien") ? `Lien ou coordonnées : ${val("#p-lien")}` : "",
       `Type : ${(document.querySelector("input[name=p-type]:checked")||{}).value || ""}`,
-      valeurs("#p-equip input").length ? `Sur place : ${valeurs("#p-equip input").join(", ")}` : "", val("#p-places") ? `Places : ${val("#p-places")}` : ""],
+      valeurs("#p-equip input").length ? `Sur place : ${valeurs("#p-equip input").join(", ")}` : "", val("#p-places") ? `Places : ${val("#p-places")}` : "",
+      val("#p-ouverture") ? `Ouverture : ${OUVERTURE[val("#p-ouverture")]?.[1] || val("#p-ouverture")}` : "", valeurs("#p-saisons input").length ? `Saisons : ${valeurs("#p-saisons input").join(", ")}` : ""],
     sig: [`Signalement d'état pour ${SITE.nom}`, "", `Cabane : ${val("#s-cab")}`, valeurs("#s-pb input").length ? `Remarqué : ${valeurs("#s-pb input").join(", ")}` : ""],
     avis: corr ? [`Correction de fiche pour ${SITE.nom}`, "", `Cabane : ${val("#s-cab")}`, valeurs("#a-quoi input").length ? `À corriger : ${valeurs("#a-quoi input").join(", ")}` : ""]
                : [`Avis sur une cabane pour ${SITE.nom}`, "", `Cabane : ${val("#s-cab")}`, note ? `Note : ${note}/5` : "", reco ? `Je recommande : ${reco}` : ""],
@@ -2149,7 +2233,8 @@ async function envoyerPart(e){
   if (m === "sig") payload.pb = valeurs("#s-pb input");
   if (m === "avis"){ if (corr) payload.quoi = valeurs("#a-quoi input"); else { payload.note = +note || 0; payload.reco = reco === "oui" ? true : reco === "non" ? false : null; } }
   if (m === "prop") payload.prop = {nom: val("#p-nom"), massif: val("#p-massif"), alt: +val("#p-alt") || null, lat: propPos ? propPos[0] : null, lng: propPos ? propPos[1] : null,
-    lien: val("#p-lien"), type: (document.querySelector("input[name=p-type]:checked")||{}).value || "", equip: valeurs("#p-equip input"), places: +val("#p-places") || null};
+    lien: val("#p-lien"), type: (document.querySelector("input[name=p-type]:checked")||{}).value || "", equip: valeurs("#p-equip input"), places: +val("#p-places") || null,
+    ouverture: val("#p-ouverture"), saisons: valeurs("#p-saisons input")};
   if (m === "culture") payload.culture = {theme: val("#c-theme"), titre: val("#c-titre"), source: val("#c-source")};
   message += `\n\n— Code de lecture pour ${SITE.nom} (ne pas modifier) —\nLBT1:${btoa(unescape(encodeURIComponent(JSON.stringify(payload))))}:LBT`;
   const hist = () => ajouterHist({t: payload.t, sur, date: auj()});
@@ -2212,7 +2297,8 @@ function rendreApercuContrib(){
     ["Passage", d.date ? d.date.split("-").reverse().join("/") : ""], ["État constaté", d.etat], ["Note", d.note ? d.note + " / 5" : ""],
     ["Recommande", d.reco === true ? "oui" : d.reco === false ? "non" : ""], ["Remarqué", (d.pb || []).join(", ")], ["À corriger", (d.quoi || []).join(", ")]];
   if (d.t === "prop" && d.prop) kv.push(["Nom", d.prop.nom], ["Massif", d.prop.massif], ["Altitude", d.prop.alt ? d.prop.alt + " m" : ""], ["Type", d.prop.type],
-    ["Position", d.prop.lat != null ? `${(+d.prop.lat).toFixed(5)}, ${(+d.prop.lng).toFixed(5)}` : ""], ["Lien", d.prop.lien], ["Sur place", (d.prop.equip || []).join(", ")], ["Places", d.prop.places]);
+    ["Position", d.prop.lat != null ? `${(+d.prop.lat).toFixed(5)}, ${(+d.prop.lng).toFixed(5)}` : ""], ["Lien", d.prop.lien], ["Sur place", (d.prop.equip || []).join(", ")], ["Places", d.prop.places],
+    ["Ouverture", OUVERTURE[d.prop.ouverture]?.[1] || ""], ["Saisons", (d.prop.saisons || []).map(k => k === "toutes" ? "Toutes saisons" : (SAISONS.find(x => x[0] === k) || [, k])[1]).join(", ")]);
   const photosOk = ["sig","avis"].includes(d.t);
   const premiere = (d.texte || "").split(/(?<=[.!?])\s/)[0] || "";
   box.innerHTML = `<section class="carte-box ct-ap">
@@ -2278,6 +2364,8 @@ $("#ctApercu").addEventListener("click", async e => {
     $("#f-nom").value = pr.nom || ""; $("#f-massif").value = pr.massif || ""; if (pr.alt) $("#f-alt").value = pr.alt;
     if (pr.type && OPTIONS.type.includes(pr.type)) $("#f-type").value = pr.type;
     if (pr.places) $("#f-places").value = pr.places; if (pr.lien && /^https?:/.test(pr.lien)) $("#f-lien").value = pr.lien;
+    if (OUVERTURE[pr.ouverture]) $("#f-ouverture").value = pr.ouverture;
+    const ps = pr.saisons || []; SAISONS.forEach(([k]) => $("#sa-" + k).checked = ps.includes("toutes") || ps.includes(k)); majToutes();
     $("#f-statut").value = "afaire"; majStatutForm();
     $("#f-notes").value = `Proposée par ${d.pseudo}${d.envoye ? " le " + new Date(d.envoye).toLocaleDateString("fr-FR") : ""}.${(pr.equip||[]).length ? "\nSur place : " + pr.equip.join(", ") + "." : ""}${d.texte ? "\n" + d.texte : ""}`;
     if (pr.lat != null && pr.lng != null){ majCoords(+pr.lat, +pr.lng, !pr.alt); setPlacement(false); map.flyTo([+pr.lat, +pr.lng], 14); }

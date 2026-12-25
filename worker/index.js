@@ -400,7 +400,9 @@ function nettoyerContrib(d) {
   if (t === "sig") { x.etat = s(d.etat, 40); x.pb = (Array.isArray(d.pb) ? d.pb : []).slice(0, 20).map(v => s(v, 60)); }
   if (t === "avis") { x.note = Math.max(0, Math.min(5, Math.round(+d.note || 0))); x.reco = d.reco === true ? true : d.reco === false ? false : null; }
   if (t === "corr") x.quoi = (Array.isArray(d.quoi) ? d.quoi : []).slice(0, 20).map(v => s(v, 60));
-  if (t === "prop") { const p = d.prop || {}; x.prop = { nom: s(p.nom, 120), massif: s(p.massif, 80), alt: +p.alt || null, lat: Number.isFinite(+p.lat) && p.lat !== null ? +p.lat : null, lng: Number.isFinite(+p.lng) && p.lng !== null ? +p.lng : null, lien: s(p.lien, 300), type: s(p.type, 40), equip: (Array.isArray(p.equip) ? p.equip : []).slice(0, 20).map(v => s(v, 60)), places: +p.places || null }; if (!x.prop.nom) return null; }
+  if (t === "prop") { const p = d.prop || {}; x.prop = { nom: s(p.nom, 120), massif: s(p.massif, 80), alt: +p.alt || null, lat: Number.isFinite(+p.lat) && p.lat !== null ? +p.lat : null, lng: Number.isFinite(+p.lng) && p.lng !== null ? +p.lng : null, lien: s(p.lien, 300), type: s(p.type, 40), equip: (Array.isArray(p.equip) ? p.equip : []).slice(0, 20).map(v => s(v, 60)), places: +p.places || null,
+      ouverture: ["Toujours ouvert", "Pastorale partagée", "Pastorale hors estive", "Partie hiver ouverte", "Fermé hors saison"].includes(p.ouverture) ? p.ouverture : "",
+      saisons: (Array.isArray(p.saisons) ? p.saisons : []).filter(v => ["toutes", "printemps", "ete", "automne", "hiver"].includes(v)) }; if (!x.prop.nom) return null; }
   if (t === "culture") { const c = d.culture || {}; x.culture = { theme: s(c.theme, 40), titre: s(c.titre, 160), source: s(c.source, 300) }; if (!x.culture.titre) return null; }
   if (t !== "sig" && !x.texte) return null;
   return x;
