@@ -200,4 +200,73 @@ ok(n20 === 20, `au-delà de 20 contributions par jour, on attend le lendemain ($
   ok(sv.headers.get("Content-Disposition").includes("attachment") && Array.isArray(svd.contributions) && Array.isArray(svd.comptes), "la sauvegarde se télécharge (contributions et comptes)");
 }
 
+/* ---------- Sorties partagées ---------- */
+{
+  const connecter = async (sub, email) => {
+    globalThis.fetch = async () => new Response(JSON.stringify({ id_token: `${b64({})}.${b64({ iss: "accounts.google.com", aud: "client-test", sub, email, email_verified: true })}.sig` }));
+    let r = await req("/api/connexion/google"); const e = new URL(r.headers.get("Location")).searchParams.get("state"), ck = cookieDe(r);
+    r = await req(`/api/connexion/google/retour?state=${e}&code=x`, { headers: { Cookie: ck } });
+    return r.headers.getSetCookie().find(c => c.startsWith("cdh_session=")).split(";")[0];
+  };
+  const A = await connecter("s-a", "alice@example.com"), B = await connecter("s-b", "bruno@example.com"), C = await connecter("s-c", "chloe@example.com");
+  const ADM = await connecter("s-adm", "corantin@example.com");
+  await req("/api/carnet", { method: "PUT", body: JSON.stringify({ pseudo: "Alice", titre: "Contemplatif" }), headers: { Cookie: A, Origin: ORIGINE } });
+  await req("/api/carnet", { method: "PUT", body: JSON.stringify({ pseudo: "Bruno" }), headers: { Cookie: B, Origin: ORIGINE } });
+  const P = (chemin, corps, ck, m = "POST") => req(chemin, { method: m, body: corps ? JSON.stringify(corps) : undefined, headers: { Cookie: ck, Origin: ORIGINE } });
+  const dans = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+  const annonce = { cabId: "xl-niscoude", cabNom: "Cabane de Niscoude", debut: dans(10), fin: dans(11), places: 2, niveau: "Tranquille",
+    texte: "Montée tranquille le samedi, nuit à la cabane, descente le dimanche matin.", contact: "06 00 00 00 00", majeur: true, entreParticuliers: true };
+  ok((await req("/api/sorties")).status === 401, "sorties : la liste est réservée aux membres connectés");
+  ok((await P("/api/sorties", { ...annonce, majeur: false }, A)).status === 400, "sorties : il faut être majeur");
+  ok((await P("/api/sorties", { ...annonce, debut: dans(-2), fin: dans(-1) }, A)).status === 400, "sorties : une date passée est refusée");
+  ok((await P("/api/sorties", { ...annonce, places: 12 }, A)).status === 400, "sorties : 8 places au plus");
+  let r = await P("/api/sorties", annonce, A); let d = await r.json(); const sid = d.id;
+  ok(r.ok && sid, "sorties : une annonce complète est enregistrée");
+  d = await (await req("/api/sorties", { headers: { Cookie: B } })).json();
+  ok(!d.sorties.some(s => s.id === sid), "sorties : une annonce n'est visible qu'après validation de la modération");
+  d = await (await req("/api/sorties", { headers: { Cookie: A } })).json();
+  ok(d.sorties.find(s => s.id === sid)?.statut === "attente", "sorties : son auteur la voit, en attente de relecture");
+  d = await (await req("/api/admin/sorties?statut=attente", { headers: { Cookie: ADM } })).json();
+  ok(d.sorties.some(s => s.id === sid && s.auteur.pseudo === "Alice"), "sorties : la modération voit l'annonce à relire");
+  ok((await P(`/api/admin/sorties/${sid}`, { statut: "ouverte" }, B)).status === 403, "sorties : seule la modération publie une annonce");
+  ok((await P(`/api/admin/sorties/${sid}`, { statut: "ouverte" }, ADM)).ok, "sorties : la modération la publie");
+  d = await (await req("/api/sorties", { headers: { Cookie: B } })).json();
+  let so = d.sorties.find(s => s.id === sid);
+  ok(so && so.places === 2 && so.acceptes === 0 && !so.contact && !so.contactAuteur && !so.demandes, "sorties : un membre voit l'annonce (0/2), sans aucune coordonnée");
+  ok((await P(`/api/sorties/${sid}/demande`, { message: "Salut !", contact: "bruno@x", majeur: true }, B)).status === 400, "sorties : une demande sans présentation est refusée");
+  ok((await P(`/api/sorties/${sid}/demande`, { message: "Je monte souvent en Aure, partant !", contact: "bruno@x.fr", majeur: true }, B)).ok, "sorties : Bruno demande une place");
+  ok((await P(`/api/sorties/${sid}/demande`, { message: "Ce serait ma première cabane.", contact: "chloe@x.fr", majeur: true }, C)).ok, "sorties : Chloé aussi");
+  ok((await P(`/api/sorties/${sid}/demande`, { message: "Je viens avec moi-même.", contact: "a", majeur: true }, A)).status === 400, "sorties : on ne demande pas de place à sa propre sortie");
+  d = await (await req("/api/sorties", { headers: { Cookie: C } })).json(); so = d.sorties.find(s => s.id === sid);
+  ok(so.maDemande?.statut === "attente" && !so.demandes, "sorties : une demande est privée (Chloé ne voit que la sienne)");
+  d = await (await req("/api/sorties", { headers: { Cookie: A } })).json(); so = d.sorties.find(s => s.id === sid);
+  ok(so.demandes.length === 2 && so.demandes.every(x => x.contact === ""), "sorties : l'auteur voit les demandes, sans leurs coordonnées avant d'accepter");
+  const iB = so.demandes.find(x => x.profil.pseudo === "Bruno").id, iC = so.demandes.find(x => x.profil.pseudo !== "Bruno").id;
+  ok((await P(`/api/sorties/${sid}/demandes/${iB}`, { decision: "accepter" }, B)).status === 403, "sorties : seul l'auteur accepte une demande");
+  ok((await P(`/api/sorties/${sid}/demandes/${iB}`, { decision: "accepter" }, A)).ok, "sorties : Alice accepte Bruno");
+  d = await (await req("/api/sorties", { headers: { Cookie: B } })).json(); so = d.sorties.find(s => s.id === sid);
+  ok(so.acceptes === 1 && so.contactAuteur === "06 00 00 00 00" && so.participants.some(x => x.pseudo === "Bruno"), "sorties : accepté, Bruno voit le contact d'Alice et figure sur la sortie (1/2)");
+  d = await (await req("/api/sorties", { headers: { Cookie: C } })).json(); so = d.sorties.find(s => s.id === sid);
+  ok(!so.contactAuteur && so.participants.length === 1, "sorties : Chloé, pas encore acceptée, ne voit pas le contact");
+  d = await (await req("/api/sorties", { headers: { Cookie: A } })).json(); so = d.sorties.find(s => s.id === sid);
+  ok(so.demandes.find(x => x.id === iB).contact === "bruno@x.fr", "sorties : l'auteur voit le contact de la personne acceptée");
+  ok((await P(`/api/sorties/${sid}/demandes/${iC}`, { decision: "accepter" }, A)).ok, "sorties : Alice accepte Chloé");
+  const D = await connecter("s-d", "dan@example.com");
+  ok((await P(`/api/sorties/${sid}/demande`, { message: "Il reste une place ?", contact: "dan@x.fr", majeur: true }, D)).status === 409, "sorties : complète (2/2), plus de demande possible");
+  ok((await P(`/api/sorties/${sid}/demande`, null, C, "DELETE")).ok, "sorties : on peut se retirer");
+  d = await (await req("/api/sorties", { headers: { Cookie: A } })).json(); so = d.sorties.find(s => s.id === sid);
+  ok(so.acceptes === 1 && !so.complet, "sorties : une place se libère quand quelqu'un se retire");
+  ok((await P(`/api/sorties/${sid}/signaler`, { motif: "Annonce étrange" }, D)).ok, "sorties : un membre peut signaler une annonce");
+  d = await (await req("/api/admin/sorties?statut=ouverte", { headers: { Cookie: ADM } })).json();
+  ok(d.sorties.find(s => s.id === sid)?.signalements.length === 1, "sorties : la modération voit le signalement");
+  ok((await P(`/api/sorties/${sid}/annuler`, null, B)).status === 403 && (await P(`/api/sorties/${sid}/annuler`, null, A)).ok, "sorties : seul l'auteur annule sa sortie");
+  d = await (await req("/api/sorties", { headers: { Cookie: D } })).json();
+  ok(!d.sorties.some(s => s.id === sid), "sorties : une sortie annulée disparaît de la liste");
+  for (let i = 0; i < 3; i++) await P("/api/sorties", { ...annonce, debut: dans(20 + i), fin: dans(20 + i) }, B);
+  ok((await P("/api/sorties", { ...annonce, debut: dans(30), fin: dans(30) }, B)).status === 429, "sorties : 3 annonces à venir au plus par personne");
+  ok((await req("/api/compte", { method: "DELETE", headers: { Cookie: B, Origin: ORIGINE } })).ok
+     && (await env.DB.prepare("SELECT COUNT(*) AS n FROM sorties s JOIN comptes c ON c.id = s.compte_id WHERE c.email = 'bruno@example.com'").first()).n === 0
+     && (await env.DB.prepare("SELECT COUNT(*) AS n FROM sorties WHERE compte_id NOT IN (SELECT id FROM comptes)").first()).n === 0, "sorties : supprimer son compte efface ses sorties et demandes");
+}
+
 if (echecs) { console.log(`\n${echecs} vérification(s) en échec.`); process.exit(1); }

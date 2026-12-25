@@ -928,3 +928,60 @@ svg.profil .curseur .bt{fill:#F4EDDF;font:700 11px "Nunito Sans",sans-serif}
 @media (max-width:760px){ .det-stats .stat .v{font-size:16.5px} .det-stats{gap:6px} }
 .fo-panneau .blk,.fo-panneau .enbref,.fo-panneau .etat-row,.fo-panneau .mot{margin-top:18px}
 .fo-panneau > :first-child{margin-top:0}
+
+/* ---- Sorties partagées ---- */
+.so-regles{margin:0 0 16px;padding:12px 16px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
+.so-regles summary{cursor:pointer;font-weight:800}
+.so-regles ul{list-style:none;margin:12px 0 2px;padding:0;display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.so-regles li{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.4}
+.so-regles svg{flex:none;width:20px;height:20px;color:var(--or);margin-top:1px}
+.so-barre{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;margin:0 0 14px}
+.so-barre .tabs2 .lc{margin-left:4px}
+.so-liste{display:grid;gap:14px}
+.sortie{padding:16px;display:grid;gap:10px}
+.sortie.attente,.sortie.annulee,.sortie.refusee{opacity:.85;border-style:dashed}
+.sortie.flash{animation:soFlash 1.6s ease}
+@keyframes soFlash{0%,40%{box-shadow:0 0 0 3px var(--or)}100%{box-shadow:none}}
+.so-h{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center}
+.so-date{display:grid;place-items:center;width:54px;height:58px;border-radius:12px;background:var(--forest);color:#F4EDDF;line-height:1}
+.so-date b{font:600 24px var(--display)}.so-date span{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.so-t h3{margin:0 0 2px;font-size:19px}.so-t h3 .linkbtn{font:inherit;color:inherit;text-decoration-thickness:1px}
+.so-jauge{display:grid;justify-items:end;gap:4px}
+.so-jauge b{font:600 20px var(--display)}
+.so-jauge span{display:flex;gap:3px}
+.so-jauge i{width:10px;height:10px;border-radius:50%;border:2px solid var(--forest)}
+.so-jauge i.pris{background:var(--forest)}
+.so-texte{margin:0;white-space:pre-line}
+.so-etat{margin:0;font-size:14px;color:var(--muted)}
+.so-etat.attente{color:var(--or);font-weight:700}
+.so-gens{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center}
+.so-orga{display:flex;gap:8px;align-items:center}
+.so-orga > span:last-child{display:grid;line-height:1.2}.so-orga small{color:var(--muted);font-size:12px}
+.so-part{display:flex;align-items:center;gap:4px}.so-part small{color:var(--muted);margin-right:4px}
+.so-av{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--or);color:#fff;font-weight:800;overflow:hidden;flex:none}
+.so-av img{width:100%;height:100%;object-fit:cover}
+.so-av.pt{width:30px;height:30px;font-size:13px;border:2px solid var(--panel);margin-left:-8px}
+.so-part .so-av.pt:first-of-type{margin-left:0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.so-demandes{border-top:1px solid var(--line);padding-top:10px}
+.so-demandes h4{margin:0 0 8px}
+.so-dem{display:flex;gap:10px;padding:10px 0;border-bottom:1px dashed var(--line)}
+.so-dem p{margin:4px 0}
+.so-dem.refusee{opacity:.6}
+.so-contact{display:flex;gap:6px;align-items:center;margin:6px 0;padding:8px 10px;border-radius:10px;background:var(--panel-2)}
+.so-contact svg{width:16px;height:16px;color:var(--or);flex:none}
+.so-ok{padding:10px 12px;border-radius:12px;background:var(--panel-2)}
+.so-ok p{margin:6px 0}
+.so-form-demande,.so-proposer{display:grid;gap:10px}
+.so-proposer{padding:16px;margin:0 0 14px}
+.so-proposer h3{margin:0}
+.so-proposer .erreur{color:var(--rouge);margin:0}
+.so-signal{justify-self:start;font-size:13px;color:var(--muted)}
+.so-vide{display:grid;justify-items:center;text-align:center;gap:8px;padding:26px 18px}
+.so-vide svg{width:40px;height:40px;color:var(--or)}
+.so-vide h3{margin:0}
+.so-fiche ul{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:6px}
+.so-mini{width:100%;display:grid;text-align:left;gap:2px;padding:9px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:inherit;font:inherit;cursor:pointer}
+.so-mini span{color:var(--muted);font-size:13px}
+.mod.signalee{border-color:var(--rouge)}
+@media (max-width:760px){ .so-h{grid-template-columns:auto 1fr} .so-jauge{grid-column:1 / -1;justify-items:start;grid-template-columns:auto auto;align-items:center;display:grid} }
