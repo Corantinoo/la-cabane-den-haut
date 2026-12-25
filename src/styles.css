@@ -993,3 +993,6 @@ svg.profil .curseur .bt{fill:#F4EDDF;font:700 11px "Nunito Sans",sans-serif}
 .coup-oeil svg{width:17px;height:17px;color:var(--or)}
 button.ct-lien{border:0;font:inherit;cursor:pointer;text-align:left;width:100%}
 button.ct-lien:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+
+/* Hors ligne */
+#bandeauHorsLigne{position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:3000;padding:6px 14px;border-radius:99px;background:var(--brun);color:#fff;font-weight:700;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.25)}

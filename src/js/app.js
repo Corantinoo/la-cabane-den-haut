@@ -1769,6 +1769,17 @@ function ajouterDepuisRI(id){
   toast("Complète la fiche puis enregistre");
 }
 
+/* ================= Hors ligne =================
+   Le site public se garde dans le navigateur (public/sw.js) : sans réseau, les fiches restent lisibles. */
+if (modePartage && "serviceWorker" in navigator && /^https?:$/.test(location.protocol)) addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
+function majHorsLigne(annonce){
+  document.body.classList.toggle("hors-ligne", !navigator.onLine);
+  const b = $("#bandeauHorsLigne"); if (b) b.hidden = navigator.onLine;
+  if (annonce) toast(navigator.onLine ? "De retour en ligne" : "Hors ligne : tu lis la version gardée lors de ta dernière visite. Carte, météo et comptes reviendront avec le réseau.", 5000);
+}
+addEventListener("online", () => majHorsLigne(true)); addEventListener("offline", () => majHorsLigne(true));
+majHorsLigne(false);
+
 /* ================= Mode jour / nuit =================
    Par défaut le site suit le réglage de l'appareil ; le bouton force l'un ou l'autre, retenu dans ce navigateur. */
 const KEY_THEME = "cabanes-theme";

@@ -1,30 +1,24 @@
-# Où en est le projet (14 décembre 2026) — à lire en premier
+# Où en est le projet (25 décembre 2026) — à lire en premier
 
-Le site s'appelle désormais **« les cabanes d'en haut »** (dépôt GitHub : `Corantinoo/la-cabane-den-haut`, ex-`le-bon-toit`).
-En ligne, en bêta non indexée : https://lebontoit.corantin-drm.workers.dev (Cloudflare Workers + D1, voir `CLAUDE.md`).
+Le site s'appelle **« les cabanes d'en haut »** (dépôt GitHub : `Corantinoo/la-cabane-den-haut`).
+En ligne, en bêta non indexée : https://lebontoit.corantin-drm.workers.dev (Cloudflare Workers + D1 + R2, voir `CLAUDE.md`).
 
-**Fait** : carte en écran principal (repères maisons, regroupement, 5 fonds), fiches avec données vérifiées et alertes
-(cabanes fermées / dégradées / à vérifier), statuts « Non testée / Testée / Testée et approuvée », médailles v2 (35, rangs
-Baladeur → Pyrénéiste, avec avertissements), comptes « Se connecter avec Google » (carnet synchronisé), contributions en ligne
-et file « À modérer » (variable `MODERATION` dans `wrangler.jsonc`), page de confidentialité, **écran d'accueil en 3D**
-(`src/js/accueil.js`, relief SRTM réel, une fois par session).
+**Fait** : carte en écran principal, écran d'accueil en 3D, fiches en quatre rubriques (L'essentiel, Sur place, Y aller, Avis)
+avec ouverture (dont pastorales) et « Toutes saisons », « Dans ton sac » et cabanes voisines, comptes Google (carnet synchronisé :
+favoris, tracés, médailles, photo de profil), contributions en ligne avec photos, administration complète, **sorties partagées**
+(annonces relues, places, demandes privées, coordonnées après accord), itinéraire multi-points avec profil et GPX,
+mode jour / nuit, autres abris de refuges.info, **hors ligne** (`public/sw.js`).
 
-**En cours** : PR #17 (écran d'accueil : vue plus large, boutons Aube / Jour / Couchant / Nuit) — tests verts, à fusionner
-après avoir regardé l'aperçu.
+**Le retour d'expérience complet** (ce qui marche, ce qui manque) : `docs/rex-decembre-2026.md`.
 
 **À faire, dans l'ordre proposé** :
-1. Tester la connexion Google en vrai sur le site (« Mon carnet » → « Se connecter avec Google »), puis une contribution
-   envoyée et modérée.
-2. Choisir l'adresse : soit renommer le site et le sous-domaine dans Cloudflare (gratuit), soit `lescabanesdenhaut.fr`
-   (quelques euros par an). Après le changement : mettre à jour l'adresse de retour Google (`/api/connexion/google/retour`),
-   les URL de la page d'accueil et de confidentialité dans Google Auth Platform.
-3. Revoir le panorama depuis le site (aujourd'hui, une fois entré on ne peut plus y revenir).
-4. Photos en ligne (stockage R2 de Cloudflare, à activer par Corantin).
-5. Plus tard : traceur d'itinéraire, 3D de la carte (PR #4 mise de côté).
+1. Prévenir par e-mail l'organisateur d'une sortie quand on demande une place (clé Brevo ou Resend à créer par Corantin).
+2. Acheter `lescabanesdenhaut.fr` (OVH), le relier à Cloudflare, mettre à jour l'adresse de retour Google.
+3. Faire venir des avis (relance après une sortie, cabanes sans avis, derniers avis en avant).
+4. Plus tard : messages privés, espagnol / catalan, 3D de la carte (PR #4 mise de côté).
 
-**Idées à débattre avant de coder** : forum pour trouver des partenaires de rando (avec le récap de la sortie prévue),
-niveaux d'utilisateurs (débutant → expert), amis et messages privés, fil photos-vidéos façon « pour toi » sur mobile.
-Elles touchent aux règles 1, 3 et 4 de `CLAUDE.md` : en discuter avec Corantin d'abord.
+**Idées à débattre avant de coder** : classement (seulement des contributeurs, sur la base du volontariat), niveaux
+d'utilisateurs, amis, fil photos. Elles touchent aux règles 1, 3 et 4 de `CLAUDE.md` : en discuter avec Corantin d'abord.
 
 **Décisions de Corantin à respecter** : signature publique « Corantin » (pas « Corantinoo » ni « l'ouvreur ») ; pas de
 cabanes « sensibles » masquées ; sur l'écran d'accueil, pas de mer et pas de texte « neige dès … » ; repères maisons
