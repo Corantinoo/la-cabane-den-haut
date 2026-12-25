@@ -911,6 +911,7 @@ function rendreDetail(){
   });
   rendreCarrousel();
   rendreMeteo(c);
+  rendreSortiesFiche(c);
 }
 async function partagerLien(c){
   const url = location.href.split("#")[0] + "#c=" + encodeURIComponent(c.id);
@@ -1576,7 +1577,7 @@ $("#clTable").addEventListener("keydown", e => { const tr = e.target.closest("tr
 
 /* ================= Navigation entre les pages ================= */
 let pageCourante = "carte";
-const PAGES = {carte:"#pageCarte", classement:"#pageClassement", culture:"#pageCulture", guide:"#pageGuide", participer:"#pageParticiper", contrib:"#pageContrib", profil:"#pageProfil", apropos:"#pageApropos"};
+const PAGES = {carte:"#pageCarte", sorties:"#pageSorties", classement:"#pageClassement", culture:"#pageCulture", guide:"#pageGuide", participer:"#pageParticiper", contrib:"#pageContrib", profil:"#pageProfil", apropos:"#pageApropos"};
 function majHash(){
   let h = "";
   if (pageCourante !== "carte") h = "#" + pageCourante;
@@ -1595,6 +1596,7 @@ function allerPage(p){
   else if (p === "participer") rendrePart();
   else if (p === "guide") rendreGuide();
   else if (p === "profil") rendreProfil();
+  else if (p === "sorties"){ if (!modePartage) return allerPage("carte"); rendreSorties(); }
   else if (p === "contrib"){ if (modePartage) return allerPage("carte"); rendreApercuContrib(); rendreCtCulture(); }
   else setTimeout(() => { map.invalidateSize(); placerIJ(); }, 0);
   if (change && p !== "carte") $(PAGES[p]).scrollTop = 0;
@@ -2513,6 +2515,197 @@ async function api(chemin, opts = {}){
   const d = await r.json().catch(() => ({}));
   return {ok: r.ok, status: r.status, d};
 }
+/* ================= Sorties partagées =================
+   Une annonce = une cabane, des dates, un nombre de places cherchées. On demande une place en privé, l'organisateur accepte ou
+   refuse ; les personnes acceptées apparaissent sur la sortie et les coordonnées ne s'échangent qu'après accord. Chaque annonce
+   est relue par Corantin. Réservé aux membres connectés et majeurs, entre particuliers, sans guide payant (CLAUDE.md, règle 3). */
+let sorties = {liste:null, erreur:"", charge:null, vue:"avenir", formCab:"", ouvertes:new Set()};
+async function chargerSorties(force){
+  if (!modePartage || !compte.ouvert || !compte.moi){ sorties.liste = null; return null; }
+  if (sorties.charge && !force) return sorties.charge;
+  sorties.charge = api("/api/sorties").then(r => { sorties.liste = r.ok ? r.d.sorties || [] : null; sorties.erreur = r.ok ? "" : (r.d.erreur || "Impossible de charger les sorties.");
+    majBadgeSorties(); return sorties.liste; }).catch(() => { sorties.erreur = "Pas de connexion pour le moment."; sorties.liste = null; return null; });
+  return sorties.charge;
+}
+const aTraiter = () => (sorties.liste || []).filter(s => s.estAuteur).reduce((n, s) => n + (s.demandes || []).filter(d => d.statut === "attente").length, 0);
+function majBadgeSorties(){
+  const nav = document.querySelector('#tabs [data-page="sorties"]'); if (!nav) return;
+  const n = aTraiter(); let b = nav.querySelector(".badge-mod");
+  if (!n){ if (b) b.remove(); return; }
+  if (!b){ b = document.createElement("span"); b.className = "badge-mod"; nav.appendChild(b); }
+  b.textContent = n; b.setAttribute("aria-label", `${n} demande${n > 1 ? "s" : ""} à traiter`);
+}
+const jourCourt = d => new Date(d + "T12:00:00").toLocaleDateString("fr-FR", {weekday:"short", day:"numeric"});
+function datesSortie(s){
+  const o = {weekday:"long", day:"numeric", month:"long"}, a = new Date(s.debut + "T12:00:00"), b = new Date(s.fin + "T12:00:00");
+  if (s.debut === s.fin) return a.toLocaleDateString("fr-FR", o);
+  const n = Math.round((b - a) / 864e5);
+  return `du ${a.toLocaleDateString("fr-FR", a.getMonth() === b.getMonth() ? {weekday:"short", day:"numeric"} : {weekday:"short", day:"numeric", month:"short"})} au ${b.toLocaleDateString("fr-FR", {weekday:"short", day:"numeric", month:"long"})} · ${n} nuit${n > 1 ? "s" : ""}`;
+}
+const avatarDe = (p, taille) => `<span class="so-av${taille ? " " + taille : ""}" title="${esc(p.pseudo)}">${p.photo ? `<img src="${p.photo}" alt="">` : esc((p.pseudo || "?").charAt(0).toUpperCase())}</span>`;
+const REGLES_SORTIES = [
+  ["i-main", "Entre particuliers", "Pas de guide payant, pas d'argent en jeu, sauf des frais partagés (covoiturage, courses)."],
+  ["i-check", "Réservé aux majeurs", "Chacun reste responsable de lui-même et de ses choix en montagne."],
+  ["i-cle", "Coordonnées après accord", "Ton contact n'est montré qu'aux personnes que tu acceptes, et inversement."],
+  ["i-boussole", "Une sortie à ton niveau", "Lis bien l'annonce, pose tes questions, renonce si la météo ou le groupe ne te vont pas."],
+  ["i-signal", "Préviens un proche", "Laisse ton itinéraire et l'heure de retour à quelqu'un qui reste en bas."],
+  ["i-flag", "Relu avant publication", "Chaque annonce est relue. Quelque chose te gêne ? Signale-le."]];
+function sortieCarte(s){
+  const dispo = s.places - s.acceptes, ouverte = s.statut === "ouverte";
+  const jauge = `<div class="so-jauge" role="img" aria-label="${s.acceptes} place${s.acceptes > 1 ? "s" : ""} prise${s.acceptes > 1 ? "s" : ""} sur ${s.places}"><b>${s.acceptes}/${s.places}</b><span>${Array.from({length: s.places}, (_, i) => `<i${i < s.acceptes ? ' class="pris"' : ""}></i>`).join("")}</span></div>`;
+  const etat = s.statut === "attente" ? `<p class="so-etat attente">En relecture : l'annonce sera visible des autres membres après validation.</p>`
+    : s.statut === "annulee" ? `<p class="so-etat">Sortie annulée.</p>` : s.statut === "refusee" ? `<p class="so-etat">Annonce non retenue par la modération.</p>` : "";
+  let actions = "";
+  if (s.estAuteur){
+    const dem = s.demandes || [];
+    actions = `<div class="so-demandes"><h4>Demandes <span class="lc">${dem.length || "aucune pour l'instant"}</span></h4>
+      ${dem.map(d => `<div class="so-dem ${d.statut}" data-iid="${d.id}">${avatarDe(d.profil)}<div><b>${esc(d.profil.pseudo)}</b>${d.profil.titre ? ` <span class="hint">${esc(d.profil.titre)}</span>` : ""}
+        <p>${esc(d.message)}</p>${d.statut === "acceptee" ? `<p class="so-contact"><svg aria-hidden="true"><use href="#i-cle"/></svg>Pour le joindre : <b>${esc(d.contact)}</b></p>` : ""}
+        ${d.statut === "attente" ? `<div class="row-btn"><button class="btn primary sm" type="button" data-so-dec="accepter"${dispo <= 0 ? " disabled" : ""}>Accepter</button><button class="btn ghost sm" type="button" data-so-dec="refuser">Refuser</button></div>`
+          : `<span class="tag">${d.statut === "acceptee" ? "acceptée" : "refusée"}</span>`}</div></div>`).join("")}
+      <p class="hint">Ton contact (« ${esc(s.contact || "")} ») n'est montré qu'aux personnes que tu acceptes.</p>
+      ${s.statut === "ouverte" || s.statut === "attente" ? `<button class="linkbtn danger" type="button" data-so-annuler>Annuler la sortie</button>` : ""}</div>`;
+  } else if (s.maDemande && s.maDemande.statut === "acceptee"){
+    actions = `<div class="so-ok"><b>Tu fais partie de la sortie.</b><p class="so-contact"><svg aria-hidden="true"><use href="#i-cle"/></svg>Pour joindre ${esc(s.auteur.pseudo)} : <b>${esc(s.contactAuteur || "")}</b></p>
+      <p class="hint">Préviens un proche de ton itinéraire et de ton heure de retour.</p><button class="linkbtn" type="button" data-so-retirer>Me retirer de la sortie</button></div>`;
+  } else if (s.maDemande && s.maDemande.statut === "attente"){
+    actions = `<p class="so-etat">Demande envoyée : ${esc(s.auteur.pseudo)} va te répondre. <button class="linkbtn" type="button" data-so-retirer>Retirer ma demande</button></p>`;
+  } else if (s.maDemande && s.maDemande.statut === "refusee"){
+    actions = `<p class="so-etat">${esc(s.auteur.pseudo)} n'a pas retenu ta demande cette fois.</p>`;
+  } else if (ouverte && dispo > 0){
+    actions = sorties.ouvertes.has(s.id) ? `<form class="so-form-demande" data-so-demande>
+        <div class="f"><label for="sd-msg-${s.id}">Présente-toi</label><textarea id="sd-msg-${s.id}" rows="3" maxlength="800" placeholder="Ton expérience, ton rythme, pourquoi cette sortie te tente…" required></textarea></div>
+        <div class="f"><label for="sd-ct-${s.id}">Comment te joindre ? <small>(téléphone, e-mail… montré à ${esc(s.auteur.pseudo)} seulement s'il t'accepte)</small></label><input id="sd-ct-${s.id}" maxlength="160" required autocomplete="email"></div>
+        <label class="ck"><input type="checkbox" data-so-majeur required> J'ai 18 ans ou plus, et je reste responsable de moi-même en montagne</label>
+        <div class="row-btn"><button class="btn primary" type="submit">Envoyer ma demande</button><button class="btn ghost" type="button" data-so-fermer>Annuler</button></div></form>`
+      : `<button class="btn primary" type="button" data-so-ouvrir>Demander une place</button>`;
+  } else if (ouverte){
+    actions = `<p class="so-etat">Complet.</p>`;
+  }
+  const cab = cabanes.find(c => c.id === s.cabId);
+  return `<article class="sortie carte-box${s.statut !== "ouverte" ? " " + s.statut : ""}" data-sid="${s.id}">
+    <div class="so-h"><div class="so-date" aria-hidden="true"><b>${new Date(s.debut + "T12:00:00").getDate()}</b><span>${new Date(s.debut + "T12:00:00").toLocaleDateString("fr-FR", {month:"short"})}</span></div>
+      <div class="so-t"><h3>${cab ? `<button class="linkbtn" type="button" data-so-cab="${esc(cab.id)}">${esc(s.cabNom)}</button>` : esc(s.cabNom)}</h3>
+        <div class="hint">${esc(datesSortie(s))}${cab && cab.alt != null ? " · " + fmtAlt(cab.alt) : ""}${cab && cab.massif ? " · " + esc(cab.massif) : ""}${s.niveau ? ` · <span class="tag">${esc(s.niveau)}</span>` : ""}</div></div>
+      ${jauge}</div>
+    ${etat}<p class="so-texte">${esc(s.texte)}</p>
+    <div class="so-gens"><span class="so-orga">${avatarDe(s.auteur)}<span><small>Organisée par</small><b>${esc(s.auteur.pseudo)}</b>${s.auteur.titre ? `<small>${esc(s.auteur.titre)}</small>` : ""}</span></span>
+      ${s.participants.length ? `<span class="so-part"><small>Avec</small>${s.participants.map(p => avatarDe(p, "pt")).join("")}<span class="sr">${s.participants.map(p => esc(p.pseudo)).join(", ")}</span></span>` : ""}</div>
+    ${actions}
+    ${!s.estAuteur && ouverte ? `<button class="linkbtn so-signal" type="button" data-so-signaler><svg width="13" height="13" aria-hidden="true"><use href="#i-flag"/></svg> Signaler l'annonce</button>` : ""}
+  </article>`;
+}
+function formSortieHtml(){
+  const auj_ = auj(), liste = [...cabanes].filter(c => !estFermee(c)).sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
+  return `<form class="carte-box so-proposer" id="soForm">
+    <h3>Proposer une sortie</h3>
+    <div class="f"><label for="so-cab">Cabane</label><select id="so-cab" required><option value="">Choisir la cabane…</option>${liste.map(c => `<option value="${esc(c.id)}"${c.id === sorties.formCab ? " selected" : ""}>${esc(c.nom)}${c.massif ? " · " + esc(c.massif) : ""}</option>`).join("")}</select></div>
+    <div class="row"><div class="f"><label for="so-debut">Départ</label><input type="date" id="so-debut" min="${auj_}" required></div>
+      <div class="f"><label for="so-fin">Retour</label><input type="date" id="so-fin" min="${auj_}"></div></div>
+    <div class="row"><div class="f"><label for="so-places">Je cherche</label><select id="so-places">${[1,2,3,4,5,6,7,8].map(n => `<option value="${n}"${n === 2 ? " selected" : ""}>${n} personne${n > 1 ? "s" : ""}</option>`).join("")}</select></div>
+      <div class="f"><label for="so-niveau">Rythme</label><select id="so-niveau"><option value="">Non précisé</option><option>Tranquille</option><option>Sportif</option><option>Montagnard confirmé</option></select></div></div>
+    <div class="f"><label for="so-texte">La sortie</label><textarea id="so-texte" rows="4" maxlength="1500" required placeholder="L'itinéraire prévu, l'heure de départ, ce que tu proposes (covoiturage, repas partagé…), ce que tu attends des autres."></textarea></div>
+    <div class="f"><label for="so-contact">Comment te joindre ? <small>(montré seulement aux personnes que tu acceptes)</small></label><input id="so-contact" maxlength="160" required></div>
+    <label class="ck"><input type="checkbox" id="so-majeur" required> J'ai 18 ans ou plus, et chacun reste responsable de lui-même</label>
+    <label class="ck"><input type="checkbox" id="so-particuliers" required> Sortie entre particuliers : pas de guide payant, pas d'argent en jeu hormis des frais partagés</label>
+    <p class="hint">Ton annonce sera relue avant d'être visible. Pense à prévenir un proche de ton itinéraire.</p>
+    <p class="erreur" id="soErr" hidden></p>
+    <div class="row-btn"><button class="btn primary" type="submit">Envoyer l'annonce</button><button class="btn ghost" type="button" id="soAnnuler">Annuler</button></div>
+  </form>`;
+}
+async function rendreSorties(){
+  const z = $("#sortiesCorps"); if (!z) return;
+  const regles = `<details class="so-regles"${lsGet("cabanes-sorties-regles-lues") ? "" : " open"}><summary>Les règles des sorties partagées</summary>
+    <ul>${REGLES_SORTIES.map(([ic, t, x]) => `<li><svg aria-hidden="true"><use href="#${ic}"/></svg><span><b>${t}.</b> ${x}</span></li>`).join("")}</ul></details>`;
+  if (!compte.pret){ z.innerHTML = regles + `<p class="hint">Chargement…</p>`; return; }
+  if (!compte.ouvert){ z.innerHTML = regles + `<div class="carte-box so-vide"><p>Les sorties partagées s'ouvriront avec les comptes du site.</p></div>`; return; }
+  if (!compte.moi){
+    z.innerHTML = regles + `<div class="carte-box so-vide"><svg aria-hidden="true"><use href="#i-groupe"/></svg><h3>Connecte-toi pour voir les sorties</h3>
+      <p>Les annonces ne sont visibles que des membres : on ne publie pas à tout le monde qui dort où, et quand.</p>
+      <a class="btn primary" href="/api/connexion/google?retour=${encodeURIComponent("/#sorties")}">Se connecter avec Google</a></div>`;
+    return;
+  }
+  if (sorties.liste == null && !sorties.erreur){ z.innerHTML = regles + `<p class="hint">Chargement des sorties…</p>`; await chargerSorties(); if (pageCourante !== "sorties") return; }
+  const l = sorties.liste || [];
+  const avenir = l.filter(s => s.statut === "ouverte" && !s.estAuteur), mes = l.filter(s => s.estAuteur || s.maDemande);
+  const vue = sorties.vue === "mes" ? mes : avenir, n = aTraiter();
+  z.innerHTML = regles + `
+    <div class="so-barre"><div class="tabs2" role="tablist" aria-label="Sorties">
+      <button type="button" role="tab" data-so-vue="avenir" aria-selected="${sorties.vue !== "mes"}">À rejoindre <span class="lc">${avenir.length}</span></button>
+      <button type="button" role="tab" data-so-vue="mes" aria-selected="${sorties.vue === "mes"}">Mes sorties <span class="lc">${mes.length}</span>${n ? `<span class="badge-mod">${n}</span>` : ""}</button></div>
+      <button class="btn primary" type="button" id="soNouvelle"><svg><use href="#i-plus"/></svg>Proposer une sortie</button></div>
+    <div id="soFormZone">${sorties.formCab != null && sorties.formOuvert ? formSortieHtml() : ""}</div>
+    ${sorties.erreur ? `<p class="hint">${esc(sorties.erreur)}</p>` : ""}
+    <div class="so-liste">${vue.length ? vue.map(sortieCarte).join("")
+      : `<div class="carte-box so-vide"><svg aria-hidden="true"><use href="#i-groupe"/></svg><p>${sorties.vue === "mes" ? "Tu n'as encore proposé ni rejoint aucune sortie." : "Pas encore de sortie à rejoindre. Lance la première : choisis une cabane qui te fait envie et propose une date."}</p></div>`}</div>`;
+  brancherSorties();
+}
+function brancherSorties(){
+  const z = $("#sortiesCorps"); if (!z) return;
+  const rg = z.querySelector(".so-regles"); if (rg) rg.addEventListener("toggle", () => lsSet("cabanes-sorties-regles-lues", "1"));
+  z.querySelectorAll("[data-so-vue]").forEach(b => b.onclick = () => { sorties.vue = b.dataset.soVue; rendreSorties(); });
+  const nv = $("#soNouvelle"); if (nv) nv.onclick = () => ouvrirFormSortie(sorties.formCab || "");
+  const f = $("#soForm");
+  if (f){
+    $("#soAnnuler").onclick = () => { sorties.formOuvert = false; rendreSorties(); };
+    $("#so-debut").onchange = () => { if (!$("#so-fin").value || $("#so-fin").value < $("#so-debut").value) $("#so-fin").value = $("#so-debut").value; $("#so-fin").min = $("#so-debut").value; };
+    f.onsubmit = async e => { e.preventDefault();
+      const c = cabanes.find(x => x.id === $("#so-cab").value), err = $("#soErr");
+      const corps = {cabId: c ? c.id : "", cabNom: c ? c.nom : "", debut: $("#so-debut").value, fin: $("#so-fin").value || $("#so-debut").value, places: +$("#so-places").value,
+        niveau: $("#so-niveau").value, texte: $("#so-texte").value.trim(), contact: $("#so-contact").value.trim(), majeur: $("#so-majeur").checked, entreParticuliers: $("#so-particuliers").checked};
+      const b = f.querySelector("[type=submit]"); b.disabled = true;
+      const r = await api("/api/sorties", {method:"POST", body: JSON.stringify(corps)}).catch(() => ({ok:false, d:{erreur:"Pas de connexion pour le moment."}}));
+      b.disabled = false;
+      if (!r.ok){ err.hidden = false; err.textContent = r.d.erreur || "L'annonce n'a pas pu être envoyée."; return; }
+      sorties.formOuvert = false; sorties.vue = "mes"; await chargerSorties(true); rendreSorties();
+      toast("Annonce envoyée : elle sera visible après relecture", 4500); };
+  }
+  z.querySelectorAll("[data-sid]").forEach(el => {
+    const sid = +el.dataset.sid, s = (sorties.liste || []).find(x => x.id === sid); if (!s) return;
+    const agir = async (chemin, opts, msg) => { const r = await api(chemin, opts).catch(() => ({ok:false, d:{}}));
+      if (!r.ok){ toast(r.d.erreur || "L'action n'a pas abouti. Réessaie."); return false; }
+      await chargerSorties(true); rendreSorties(); if (msg) toast(msg); return true; };
+    const cb = el.querySelector("[data-so-cab]"); if (cb) cb.onclick = () => { allerPage("carte"); ouvrirDetail(cb.dataset.soCab, true); };
+    const o = el.querySelector("[data-so-ouvrir]"); if (o) o.onclick = () => { sorties.ouvertes.add(sid); rendreSorties(); setTimeout(() => { const t = $(`#sd-msg-${sid}`); if (t) t.focus(); }, 30); };
+    const fe = el.querySelector("[data-so-fermer]"); if (fe) fe.onclick = () => { sorties.ouvertes.delete(sid); rendreSorties(); };
+    const fd = el.querySelector("[data-so-demande]");
+    if (fd) fd.onsubmit = async e => { e.preventDefault();
+      const ok = await agir(`/api/sorties/${sid}/demande`, {method:"POST", body: JSON.stringify({message: $(`#sd-msg-${sid}`).value.trim(), contact: $(`#sd-ct-${sid}`).value.trim(), majeur: fd.querySelector("[data-so-majeur]").checked})},
+        `Demande envoyée à ${s.auteur.pseudo}`);
+      if (ok) sorties.ouvertes.delete(sid); };
+    const rt = el.querySelector("[data-so-retirer]"); if (rt) rt.onclick = () => agir(`/api/sorties/${sid}/demande`, {method:"DELETE"}, "C'est noté : tu n'es plus sur cette sortie");
+    el.querySelectorAll("[data-so-dec]").forEach(b => b.onclick = () => { const iid = b.closest("[data-iid]").dataset.iid;
+      agir(`/api/sorties/${sid}/demandes/${iid}`, {method:"POST", body: JSON.stringify({decision: b.dataset.soDec})}, b.dataset.soDec === "accepter" ? "Accepté : vous voyez maintenant vos coordonnées" : "Demande refusée"); });
+    const an = el.querySelector("[data-so-annuler]");
+    if (an) an.onclick = () => { if (!an.dataset.sur){ an.dataset.sur = "1"; an.textContent = "Confirmer l'annulation"; return; } agir(`/api/sorties/${sid}/annuler`, {method:"POST", body:"{}"}, "Sortie annulée"); };
+    const sg = el.querySelector("[data-so-signaler]");
+    if (sg) sg.onclick = async () => { if (!sg.dataset.sur){ sg.dataset.sur = "1"; sg.textContent = "Confirmer le signalement"; return; }
+      const r = await api(`/api/sorties/${sid}/signaler`, {method:"POST", body: JSON.stringify({motif: "Signalée depuis le site"})}).catch(() => ({ok:false}));
+      sg.textContent = r.ok ? "Merci, la modération va regarder." : "Le signalement n'est pas parti."; sg.disabled = true; };
+  });
+}
+function ouvrirFormSortie(cabId){
+  sorties.formCab = cabId || ""; sorties.formOuvert = true;
+  if (pageCourante !== "sorties") allerPage("sorties"); else rendreSorties();
+  setTimeout(() => { const f = $("#soForm"); if (f){ f.scrollIntoView({block:"start", behavior:"smooth"}); (cabId ? $("#so-debut") : $("#so-cab")).focus({preventScroll:true}); } }, 60);
+}
+/* Dans la fiche : les sorties prévues vers cette cabane */
+async function rendreSortiesFiche(c){
+  const z = $("#detSorties"); if (!z || !modePartage) return;
+  const invite = `<button class="btn soft sm" type="button" data-so-ici><svg><use href="#i-groupe"/></svg>Proposer une sortie ici</button>`;
+  if (!compte.ouvert){ z.innerHTML = ""; return; }
+  if (!compte.moi){ z.innerHTML = `<div class="blk so-fiche"><h4>Sorties partagées</h4><p class="hint">Envie de compagnie pour monter ? <button class="linkbtn" type="button" data-page="sorties">Les sorties partagées</button> sont ouvertes aux membres connectés.</p></div>`; return; }
+  await chargerSorties();
+  if (selId !== c.id || !$("#detSorties")) return;
+  const l = (sorties.liste || []).filter(s => s.cabId === c.id && (s.statut === "ouverte" || s.estAuteur));
+  $("#detSorties").innerHTML = `<div class="blk so-fiche"><h4>Sorties prévues ici <span class="lc">${l.length || ""}</span></h4>
+    ${l.length ? `<ul>${l.map(s => `<li><button type="button" class="so-mini" data-so-voir="${s.id}"><b>${esc(datesSortie(s))}</b><span>${s.acceptes}/${s.places} · par ${esc(s.auteur.pseudo)}${s.statut === "attente" ? " · en relecture" : ""}</span></button></li>`).join("")}</ul>`
+      : `<p class="hint">Personne n'a encore proposé de sortie vers cette cabane.</p>`}${invite}</div>`;
+  $("#detSorties").querySelectorAll("[data-so-voir]").forEach(b => b.onclick = () => { sorties.vue = (sorties.liste || []).find(s => s.id === +b.dataset.soVoir)?.estAuteur ? "mes" : "avenir"; allerPage("sorties");
+    setTimeout(() => { const a = document.querySelector(`[data-sid="${b.dataset.soVoir}"]`); if (a){ a.scrollIntoView({block:"center"}); a.classList.add("flash"); } }, 80); });
+  const ici = $("#detSorties [data-so-ici]"); if (ici) ici.onclick = () => ouvrirFormSortie(c.id);
+}
+
 async function chargerCompte(){
   if (!modePartage || location.protocol === "file:") { compte.pret = true; return; }
   try {
@@ -2520,13 +2713,16 @@ async function chargerCompte(){
     compte = {ouvert: !!r.d.ouvert, photos: !!r.d.photos, moi: r.d.compte || null, pret: true};
     if (compte.moi) await fusionnerCarnet();
     if (compte.ouvert && modePartage) integrerPubliees((await api("/api/publiees")).d.contributions || []);
-    if (compte.moi && compte.moi.role === "moderation") api("/api/moderation").then(r => badgeModeration(r.ok ? (r.d.attente || []).length : 0)).catch(() => {});
+    if (compte.moi && compte.moi.role === "moderation") Promise.all([api("/api/moderation"), api("/api/admin/sorties?statut=attente")])
+      .then(([r, rs]) => badgeModeration((r.ok ? (r.d.attente || []).length : 0) + (rs.ok ? (rs.d.sorties || []).length : 0))).catch(() => {});
   } catch(e){ compte = {ouvert:false, moi:null, pret:true}; }
   const pc = $("#partCompte");
   if (pc){ pc.hidden = !compte.ouvert;
     pc.innerHTML = compte.moi ? `Connecté : ta contribution part directement, signée du pseudo que tu indiques.`
       : `<button class="linkbtn" type="button" data-page="profil">Connecte-toi</button> pour envoyer en un clic. Sinon, ta messagerie s'ouvre avec le message prêt.`; }
   if (!$("#pageProfil").hidden) rendreProfil();
+  if (compte.moi && modePartage) chargerSorties().then(() => { if (pageCourante === "sorties") rendreSorties(); if (selId && vueCourante === "detail"){ const c = cabanes.find(x => x.id === selId); if (c) rendreSortiesFiche(c); } });
+  else if (pageCourante === "sorties") rendreSorties();
 }
 /* Avis et signalements validés en ligne : ils rejoignent les fiches, comme ceux que Corantin publie depuis son carnet */
 function integrerPubliees(l){
@@ -2603,6 +2799,18 @@ async function chargerAdmin(onglet){
       <a class="btn primary" href="/api/admin/sauvegarde" download>Télécharger la sauvegarde</a>`;
     return;
   }
+  if (onglet === "sorties"){
+    const r = await api("/api/admin/sorties?statut=ouverte").catch(() => ({ok:false, d:{}}));
+    if (!r.ok){ z.innerHTML = `<p class="hint">Impossible de charger les sorties.</p>`; return; }
+    const l = (r.d.sorties || []).sort((a, b) => b.signalements.length - a.signalements.length || a.debut.localeCompare(b.debut));
+    z.innerHTML = `<p class="hint">Les annonces publiées, les plus signalées en premier. Retirer une annonce la cache aux membres.</p>${!l.length ? `<p class="hint">Aucune sortie publiée.</p>` : ""}
+      ${l.map(s => `<article class="mod carte-box${s.signalements.length ? " signalee" : ""}" data-ads="${s.id}"><div class="mod-h"><b>${esc(s.cabNom)}</b><span class="hint">${esc(datesSortie(s))} · ${s.acceptes}/${s.places} · par ${esc(s.auteur.pseudo)}</span></div>
+        ${s.signalements.length ? `<p class="alerte">${s.signalements.length} signalement${s.signalements.length > 1 ? "s" : ""}</p>` : ""}<p>${esc(s.texte)}</p>
+        <div class="envoi"><button class="btn ghost danger" type="button" data-ads-retirer>Retirer l'annonce</button></div></article>`).join("")}`;
+    z.querySelectorAll("[data-ads-retirer]").forEach(b => b.onclick = async () => { const r2 = await api(`/api/admin/sorties/${b.closest("[data-ads]").dataset.ads}`, {method:"POST", body: JSON.stringify({statut: "retiree"})}).catch(() => ({ok:false}));
+      toast(r2.ok ? "Annonce retirée" : "Action impossible"); chargerAdmin("sorties"); });
+    return;
+  }
   if (onglet === "membres"){
     const r = await api("/api/admin/comptes").catch(() => ({ok:false, d:{}}));
     if (!r.ok){ z.innerHTML = `<p class="hint">${esc(r.d.erreur || "Impossible de charger les membres.")}</p>`; return; }
@@ -2662,7 +2870,7 @@ async function chargerAdmin(onglet){
     });
   });
 }
-const TYPES_MOD = {avis:"Avis", sig:"Signalement", corr:"Correction", prop:"Proposition de cabane", culture:"Texte pour le coin culture"};
+const TYPES_MOD = {sortie:"Sortie partagée", avis:"Avis", sig:"Signalement", corr:"Correction", prop:"Proposition de cabane", culture:"Texte pour le coin culture"};
 /* Relire les avis publiés sans le cache (après une décision de l'administration) */
 async function rafraichirPubliees(){
   const r = await fetch("/api/publiees", {cache: "no-store", credentials: "same-origin"}).then(x => x.json()).catch(() => null);
@@ -2670,13 +2878,13 @@ async function rafraichirPubliees(){
 }
 /* Les demandes rangées par type : nouvelles cabanes, modifications, avis, signalements, autres */
 const GROUPES_MOD = [["tout", "Tout", () => true], ["cabanes", "Nouvelles cabanes", x => x.t === "prop"], ["modifs", "Modifications", x => x.t === "corr"],
-  ["avis", "Avis", x => x.t === "avis"], ["sig", "Signalements", x => x.t === "sig"], ["autres", "Autres", x => !["prop", "corr", "avis", "sig"].includes(x.t)]];
+  ["avis", "Avis", x => x.t === "avis"], ["sig", "Signalements", x => x.t === "sig"], ["sorties", "Sorties", x => x.t === "sortie"], ["autres", "Autres", x => !["prop", "corr", "avis", "sig", "sortie"].includes(x.t)]];
 let modGroupe = "tout";
 async function chargerModeration(){
   const z = $("#modListe"); if (!z) return;
-  const r = await api("/api/moderation").catch(() => ({ok:false, d:{}}));
+  const [r, rs] = await Promise.all([api("/api/moderation").catch(() => ({ok:false, d:{}})), api("/api/admin/sorties?statut=attente").catch(() => ({ok:false, d:{}}))]);
   if (!r.ok){ z.innerHTML = `<p class="hint">${esc(r.d.erreur || "Impossible de charger la file de modération.")}</p>`; return; }
-  const l = r.d.attente || [];
+  const l = [...(r.d.attente || []), ...(rs.ok ? rs.d.sorties || [] : []).map(so => ({...so, t: "sortie", sid: so.id, id: "so" + so.id, pseudo: so.auteur.pseudo, cree: so.cree, cab: so.cabNom}))];
   $("#modN").textContent = l.length ? `(${l.length})` : ""; badgeModeration(l.length);
   const grp = GROUPES_MOD.find(g => g[0] === modGroupe) || GROUPES_MOD[0], vis = l.filter(grp[2]);
   const chips = l.length ? `<div class="chips mod-groupes" role="group" aria-label="Type de demande">${GROUPES_MOD.map(([k, lab, f]) => { const n = l.filter(f).length;
@@ -2687,6 +2895,9 @@ async function chargerModeration(){
       (x.pb || []).length ? `Remarqué : ${x.pb.join(", ")}` : "", (x.quoi || []).length ? `À corriger : ${x.quoi.join(", ")}` : "",
       x.prop ? `${x.prop.nom}${x.prop.massif ? " · " + x.prop.massif : ""}${x.prop.alt ? " · " + x.prop.alt + " m" : ""}` : "",
       x.culture ? `« ${x.culture.titre} »${x.culture.source ? " · source : " + x.culture.source : ""}` : "", x.date ? `Passage : ${x.date}` : ""].filter(Boolean).join(" · ");
+    if (x.t === "sortie") return `<article class="mod carte-box" data-mod-sortie="${x.sid}"><div class="mod-h"><b>Sortie partagée</b> · ${esc(x.cabNom)}<span class="hint">par ${esc(x.pseudo)}, ${dateFr(x.cree)}</span></div>
+      <p class="hint">${esc(datesSortie(x))} · cherche ${x.places} personne${x.places > 1 ? "s" : ""}${x.niveau ? " · " + esc(x.niveau) : ""}</p><p>${esc(x.texte)}</p>
+      <div class="envoi"><button class="btn primary" type="button" data-sdec="ouverte">Publier l'annonce</button><button class="btn ghost danger" type="button" data-sdec="refusee">Refuser</button></div></article>`;
     const direct = ["avis", "sig"].includes(x.t);
     const liens = [cab ? `<button class="linkbtn" type="button" data-mfiche="${esc(cab.id)}">Ouvrir la fiche</button>` : "",
       x.prop && x.prop.lat != null ? `<button class="linkbtn" type="button" data-mpos="${x.prop.lat},${x.prop.lng}" data-mnom="${esc(x.prop.nom)}">Voir l'emplacement sur la carte</button>` : "",
@@ -2700,10 +2911,13 @@ async function chargerModeration(){
         <button class="btn ghost danger" type="button" data-dec="refuser">Refuser</button></div></article>`;
   }).join(""));
   z.querySelectorAll("[data-mgrp]").forEach(b => b.onclick = () => { modGroupe = b.dataset.mgrp; chargerModeration(); });
+  z.querySelectorAll("[data-mod-sortie] [data-sdec]").forEach(b => b.onclick = async () => { b.disabled = true;
+    const r2 = await api(`/api/admin/sorties/${b.closest("[data-mod-sortie]").dataset.modSortie}`, {method:"POST", body: JSON.stringify({statut: b.dataset.sdec})}).catch(() => ({ok:false}));
+    toast(r2.ok ? (b.dataset.sdec === "ouverte" ? "Annonce publiée pour les membres" : "Annonce refusée") : "La décision n'a pas été enregistrée"); chargerModeration(); });
   z.querySelectorAll("[data-mfiche]").forEach(b => b.onclick = () => { allerPage("carte"); ouvrirDetail(b.dataset.mfiche, true); });
   z.querySelectorAll("[data-mpos]").forEach(b => b.onclick = () => { const [la, lo] = b.dataset.mpos.split(",").map(Number); allerPage("carte");
     setTimeout(() => { map.flyTo([la, lo], 15); L.popup().setLatLng([la, lo]).setContent(`<div class="pop"><div class="kicker">Proposition</div><h4>${esc(b.dataset.mnom || "Cabane proposée")}</h4></div>`).openOn(map); }, 200); });
-  z.querySelectorAll("[data-mod]").forEach(el => {
+  z.querySelectorAll("[data-mod]:not([data-mod-sortie])").forEach(el => {
     const x = l.find(y => String(y.id) === el.dataset.mod);
     el.querySelectorAll("[data-dec]").forEach(b => b.onclick = async () => {
       b.disabled = true;
@@ -2766,6 +2980,7 @@ function rendreProfil(){
         <button type="button" role="tab" data-ad="attente" aria-selected="${adOnglet === "attente"}">À modérer <span id="modN"></span></button>
         <button type="button" role="tab" data-ad="publiee" aria-selected="${adOnglet === "publiee"}">Publiés</button>
         <button type="button" role="tab" data-ad="retires" aria-selected="${adOnglet === "retires"}">Retirés et refusés</button>
+        <button type="button" role="tab" data-ad="sorties" aria-selected="${adOnglet === "sorties"}">Sorties</button>
         <button type="button" role="tab" data-ad="membres" aria-selected="${adOnglet === "membres"}">Membres</button>
         <button type="button" role="tab" data-ad="sauvegarde" aria-selected="${adOnglet === "sauvegarde"}">Sauvegarde</button>
       </div>
@@ -2802,6 +3017,8 @@ function rendreProfil(){
     ${modePartage ? `<section class="prof-sec"><h2>Mes tracés</h2>${traces.length ? `<ul class="traces-l">${traces.map(t => `<li><div><b>${esc(t.nom)}</b><small>${fmtKm(Math.round(t.d/100)/10)} · ${t.up} m D+${t.min ? " · " + fmtDuree(t.min) : ""}${t.date ? " · " + fmtDate(t.date) : ""}</small></div>
         <span class="row-btn"><button class="btn sm ghost" type="button" data-tr-voir="${esc(t.id)}">Voir</button><button class="btn sm ghost" type="button" data-tr-gpx="${esc(t.id)}">GPX</button><button class="btn sm ghost" type="button" data-tr-x="${esc(t.id)}" aria-label="Supprimer ce tracé">Supprimer</button></span></li>`).join("")}</ul>`
       : `<p class="hint">Pas encore de tracé. Sur la fiche d'une cabane, ouvre « Itinéraire », dessine ton chemin avec des points de passage, puis « Enregistrer mon tracé ».</p>`}</section>` : ""}
+    ${modePartage && compte.moi ? `<section class="prof-sec"><h2>Mes sorties partagées</h2>${(() => { const l = (sorties.liste || []).filter(s => s.estAuteur || s.maDemande?.statut === "acceptee"), n = aTraiter();
+      return `<p>${l.length ? `${l.length} sortie${l.length > 1 ? "s" : ""} à venir` : "Aucune sortie à venir"}${n ? ` · <b>${n} demande${n > 1 ? "s" : ""} à traiter</b>` : ""}.</p><button class="btn soft sm" type="button" data-so-mes>Voir mes sorties</button>`; })()}</section>` : ""}
     <section class="prof-sec"><h2>Mes contributions</h2>${historique.length ? `<ul class="hist">${historique.slice(0, 30).map(h => `<li><b>${TYPES_H[h.t] || "Contribution"}</b> · ${esc(h.sur || "")} <small>${h.date ? fmtDate(h.date) : ""}</small></li>`).join("")}</ul>`
       : `<p class="hint">Rien d'envoyé pour l'instant. <button class="linkbtn" type="button" data-page="participer">Participer au carnet</button></p>`}</section>
     <section class="prof-sec"><h2>Sauvegarder mon profil</h2><p class="hint">Pour le retrouver sur un autre appareil ou après avoir vidé ton navigateur.</p>
@@ -2842,6 +3059,7 @@ $("#profilCorps").addEventListener("click", e => {
     if (r && (r.top < 0 || r.top > innerHeight - 200)) det.scrollIntoView({block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
     return; }
   const f = e.target.closest("[data-fav]"); if (f){ allerPage("carte"); ouvrirDetail(f.dataset.fav, true); }
+  if (e.target.closest("[data-so-mes]")){ sorties.vue = "mes"; allerPage("sorties"); return; }
   const tv = e.target.closest("[data-tr-voir]"), tg = e.target.closest("[data-tr-gpx]"), tx = e.target.closest("[data-tr-x]");
   const tr = id => traces.find(t => t.id === id);
   if (tv && tr(tv.dataset.trVoir)){ allerPage("carte"); ouvrirDetail(tr(tv.dataset.trVoir).cab, true); ouvrirItin(tr(tv.dataset.trVoir).cab); }

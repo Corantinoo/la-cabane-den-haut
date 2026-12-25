@@ -109,7 +109,7 @@ async def main():
             await pg.screenshot(path=str(CAPT / f"{nom}-carte-fiche.png"))
             await pg.evaluate("location.hash = '#carte'")
             nav = await pg.evaluate("[...document.querySelectorAll('#tabs .nav')].filter(x => x.offsetParent).map(x => x.innerText.trim())")
-            attendu = 4 if nom == "mobile" else 5
+            attendu = 5 if nom == "mobile" else 6   # Carte, Sorties, Culture, Guide, Mon carnet (+ À propos sur ordinateur)
             ok(len(nav) == attendu, f"navigation : {len(nav)} entrées ({', '.join(nav)})")
             deborde = await pg.evaluate("(r => r.scrollWidth > r.clientWidth + 1)(document.querySelector('#tabs'))")
             ok(not deborde, "la barre de navigation tient sans défiler")
@@ -180,6 +180,9 @@ async def main():
                 await pg.wait_for_timeout(500)
                 nb = await pg.evaluate("document.querySelectorAll('#detHero img, #list .card img').length")
                 ok(nb > 0, f"photos chargées depuis dist/photos ({nb} visibles)")
+            await pg.evaluate("location.hash = '#sorties'")
+            await pg.wait_for_timeout(300)
+            ok(await pg.is_visible("#sortiesCorps .so-regles"), "Sorties : la page s'ouvre et rappelle ses règles, même sans comptes")
             # cœur des favoris dans la liste, mode nuit, autres abris
             await pg.evaluate("location.hash = '#carte'")
             await pg.wait_for_timeout(400)
@@ -326,6 +329,21 @@ async def main():
                 corps = {"ouvert": True, "photos": True, "compte": {"pseudo": "Coco", "role": "moderation", "emailMasque": "co•••@example.com"}}
             elif u.endswith("/api/publiees"):
                 corps = {"contributions": [{"id": "w1", "t": "avis", "cabId": "xl-lhurs", "pseudo": "Léa", "date": "2026-08", "note": 4, "reco": True, "texte": "Très belle nuit.", "photos": ["/api/photo/publiees/1/abc.jpg"]}]}
+            elif u.endswith("/api/sorties"):
+                import datetime as dt
+                j = lambda n: (dt.date.today() + dt.timedelta(days=n)).isoformat()
+                corps = {"sorties": [
+                    {"id": 5, "cabId": "xl-lhurs", "cabNom": "Cabane de Lhurs", "debut": j(12), "fin": j(13), "places": 2, "acceptes": 0, "complet": False, "niveau": "Tranquille",
+                     "texte": "Montée le samedi depuis Lescun, nuit à Lhurs, retour le dimanche.", "statut": "ouverte", "auteur": {"pseudo": "Max", "titre": "Contemplatif", "photo": ""},
+                     "participants": [], "estAuteur": False, "cree": "2026-12-20T10:00:00Z"},
+                    {"id": 6, "cabId": "xl-lhurs", "cabNom": "Cabane de Lhurs", "debut": j(20), "fin": j(20), "places": 3, "acceptes": 1, "complet": False, "niveau": "",
+                     "texte": "Aller-retour à la journée avec nuit sur place si la météo le permet.", "statut": "ouverte", "auteur": {"pseudo": "Coco", "titre": "", "photo": ""},
+                     "participants": [{"pseudo": "Léa", "titre": "", "photo": ""}], "estAuteur": True, "contact": "06 00 00 00 00", "cree": "2026-12-21T10:00:00Z",
+                     "demandes": [{"id": 61, "statut": "attente", "message": "Partante, je monte souvent dans le coin !", "profil": {"pseudo": "Nina", "titre": "", "photo": ""}, "contact": ""},
+                                  {"id": 62, "statut": "acceptee", "message": "Avec plaisir.", "profil": {"pseudo": "Léa", "titre": "", "photo": ""}, "contact": "lea@exemple.fr"}]}]}
+            elif "/api/admin/sorties" in u:
+                corps = {"sorties": [{"id": 9, "cabId": "xl-lhurs", "cabNom": "Cabane de Lhurs", "debut": "2027-02-06", "fin": "2027-02-07", "places": 2, "niveau": "", "acceptes": 0,
+                                      "texte": "Nuit d'hiver à Lhurs, raquettes.", "statut": "attente", "auteur": {"pseudo": "Paul", "titre": "", "photo": ""}, "signalements": [], "cree": "2026-12-22T10:00:00Z"}]}
             elif "/api/admin/contributions" in u:
                 st = u.split("statut=")[-1]
                 corps = {"contributions": [{"id": 3, "statut": "publiee", "t": "avis", "cabId": "xl-lhurs", "pseudo": "Léa", "note": 4, "texte": "Très belle nuit.", "cree": "2026-12-01T10:00:00Z", "photos": ["publiees/3/abc.jpg"]}] if st == "publiee" else []}
@@ -380,6 +398,34 @@ async def main():
         ok(await pg.locator("a[href='/api/admin/sauvegarde']").count() == 1, "Administration : la sauvegarde se télécharge")
         await pg.screenshot(path=str(CAPT / "bureau-administration.png"), full_page=False)
         await pg.screenshot(path=str(CAPT / "bureau-moderation.png"), full_page=False)
+        # modération d'une annonce de sortie
+        await pg.click("#adTabs [data-ad=attente]"); await pg.wait_for_timeout(800)
+        ok(await pg.is_visible("#modListe [data-mod-sortie='9']"), "Sorties : une annonce à relire apparaît dans « À modérer »")
+        await pg.click("#modListe [data-mod-sortie='9'] [data-sdec=ouverte]"); await pg.wait_for_timeout(500)
+        ok(any(r[0] == "admin/sorties/9" and r[1] == {"statut": "ouverte"} for r in recus), "Sorties : la modération publie une annonce")
+        # la page des sorties
+        await pg.click('#tabs [data-page="sorties"]'); await pg.wait_for_timeout(800)
+        ok(await pg.is_visible("#sortiesCorps .so-regles") and await pg.locator("#sortiesCorps [data-sid]").count() == 1, "Sorties : les règles et la sortie à rejoindre s'affichent")
+        ok("0/2" in await pg.inner_text("[data-sid='5'] .so-jauge"), "Sorties : le compteur de places (0/2)")
+        ok(await pg.locator('#tabs [data-page="sorties"] .badge-mod').count() == 1, "Sorties : un compteur signale les demandes à traiter")
+        await pg.click("[data-sid='5'] [data-so-ouvrir]"); await pg.wait_for_timeout(300)
+        await pg.fill("#sd-msg-5", "Je monte souvent en Aspe, rythme tranquille."); await pg.fill("#sd-ct-5", "moi@exemple.fr")
+        await pg.check("[data-sid='5'] [data-so-majeur]"); await pg.click("[data-sid='5'] [data-so-demande] [type=submit]"); await pg.wait_for_timeout(600)
+        ok(any(r[0] == "sorties/5/demande" and r[1].get("majeur") is True and r[1].get("contact") == "moi@exemple.fr" for r in recus), "Sorties : on demande une place, en privé")
+        await pg.click("[data-so-vue=mes]"); await pg.wait_for_timeout(400)
+        ok("lea@exemple.fr" in await pg.inner_text("[data-sid='6']") and await pg.locator("[data-sid='6'] [data-iid='61'] [data-so-dec=accepter]").count() == 1,
+           "Sorties : l'organisateur voit les demandes et le contact des personnes acceptées seulement")
+        await pg.click("[data-sid='6'] [data-iid='61'] [data-so-dec=accepter]"); await pg.wait_for_timeout(500)
+        ok(any(r[0] == "sorties/6/demandes/61" and r[1] == {"decision": "accepter"} for r in recus), "Sorties : l'organisateur accepte une demande")
+        await pg.screenshot(path=str(CAPT / "bureau-sorties.png"))
+        await pg.click("#soNouvelle"); await pg.wait_for_timeout(300)
+        await pg.select_option("#so-cab", "xl-lhurs"); await pg.fill("#so-debut", (__import__("datetime").date.today() + __import__("datetime").timedelta(days=30)).isoformat())
+        await pg.fill("#so-texte", "Montée tranquille au coucher du soleil, nuit à la cabane."); await pg.fill("#so-contact", "06 11 22 33 44")
+        await pg.check("#so-majeur"); await pg.check("#so-particuliers"); await pg.click("#soForm [type=submit]"); await pg.wait_for_timeout(600)
+        prop = [r for r in recus if r[0] == "sorties"]
+        ok(prop and prop[-1][1].get("cabId") == "xl-lhurs" and prop[-1][1].get("entreParticuliers") is True and prop[-1][1].get("places") == 2, "Sorties : on propose une sortie (cabane, dates, places, règles acceptées)")
+        await pg.goto(base + "index.html#c=xl-lhurs"); await pg.wait_for_timeout(1500)
+        ok(await pg.locator("#detSorties [data-so-voir]").count() == 2, "Sorties : la fiche de la cabane montre les sorties prévues")
         # envoyer un avis avec une photo : réduite dans le navigateur puis envoyée en JPEG
         await pg.goto(base + "index.html#participer"); await pg.wait_for_timeout(700)
         await pg.click(".tabs2 [data-pm=avis]"); await pg.wait_for_timeout(300)

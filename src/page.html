@@ -40,6 +40,7 @@
   <nav class="rail" id="tabs" aria-label="Navigation principale">
     <button class="rail-brand" type="button" data-page="carte" aria-label="les cabanes d'en haut, retour à la carte"><svg aria-hidden="true"><use href="#i-toit"/></svg><span>les cabanes<br>d'en haut</span><small class="beta partage-only">bêta</small></button>
     <button class="nav on" type="button" data-page="carte"><svg aria-hidden="true"><use href="#i-carte"/></svg>Carte</button>
+    <button class="nav partage-only" type="button" data-page="sorties"><svg aria-hidden="true"><use href="#i-groupe"/></svg><span>Sorties</span></button>
     <button class="nav nav-hors" type="button" data-page="classement"><svg aria-hidden="true"><use href="#i-podium"/></svg>Classement</button>
     <button class="nav" type="button" data-page="culture"><svg aria-hidden="true"><use href="#i-livre"/></svg><span>Culture</span></button>
     <button class="nav" type="button" data-page="guide"><svg aria-hidden="true"><use href="#i-boussole"/></svg>Guide</button>
@@ -558,6 +559,12 @@
         </div>
       </div>
 
+      <div class="page contenu" id="pageSorties" hidden>
+        <div class="wrap">
+          <div class="ph"><div><h2>Sorties partagées</h2><p>Envie de compagnie pour une nuit là-haut ? Propose une sortie vers une cabane, ou rejoins celle d'un autre randonneur. Entre particuliers, entre majeurs, en confiance.</p></div></div>
+          <div id="sortiesCorps"></div>
+        </div>
+      </div>
       <div class="page contenu" id="pageGuide" hidden>
         <div class="wrap">
           <div class="ph"><div><h2>Le guide du bon randonneur</h2><p>Tu débutes, ou tu n'as jamais dormi en cabane ? Voici l'essentiel pour partir bien préparé, revenir en forme, et laisser la montagne comme tu l'as trouvée.</p></div></div>

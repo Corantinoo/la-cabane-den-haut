@@ -11,7 +11,8 @@
    privée (visible de la seule modération) tant qu'elle n'est pas publiée ; refusée, elle est effacée.
 
    Données personnelles gardées : l'identifiant Google (sub), l'e-mail (jamais affiché, sert à te joindre et à
-   supprimer le compte), le pseudo choisi et le carnet (pseudo, titre, photo de profil, médailles, favoris, tracés). Rien d'autre. */
+   supprimer le compte), le pseudo choisi et le carnet (pseudo, titre, photo de profil, médailles, favoris, tracés),
+   et les sorties partagées qu'on publie ou rejoint (avec le moyen de contact donné, montré seulement après accord). Rien d'autre. */
 
 const SESSION_JOURS = 60;
 const TAILLE_CARNET_MAX = 400_000;   // octets : un carnet de profil tient en quelques Ko
@@ -43,6 +44,32 @@ const SCHEMA = [
      cree TEXT NOT NULL,
      decide TEXT)`,
   `CREATE INDEX IF NOT EXISTS contributions_statut ON contributions(statut)`,
+  `CREATE TABLE IF NOT EXISTS sorties (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     compte_id INTEGER NOT NULL REFERENCES comptes(id) ON DELETE CASCADE,
+     cab_id TEXT NOT NULL,
+     cab_nom TEXT NOT NULL,
+     date_debut TEXT NOT NULL,
+     date_fin TEXT NOT NULL,
+     places INTEGER NOT NULL,
+     niveau TEXT NOT NULL DEFAULT '',
+     texte TEXT NOT NULL,
+     contact TEXT NOT NULL,
+     statut TEXT NOT NULL DEFAULT 'attente',
+     signalements TEXT NOT NULL DEFAULT '[]',
+     cree TEXT NOT NULL,
+     maj TEXT NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS sorties_statut ON sorties(statut, date_fin)`,
+  `CREATE TABLE IF NOT EXISTS inscriptions (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     sortie_id INTEGER NOT NULL REFERENCES sorties(id) ON DELETE CASCADE,
+     compte_id INTEGER NOT NULL REFERENCES comptes(id) ON DELETE CASCADE,
+     message TEXT NOT NULL,
+     contact TEXT NOT NULL,
+     statut TEXT NOT NULL DEFAULT 'attente',
+     cree TEXT NOT NULL,
+     maj TEXT NOT NULL,
+     UNIQUE(sortie_id, compte_id))`,
 ];
 const TYPES_CONTRIB = ["avis", "sig", "corr", "prop", "culture"];
 const PUBLIABLES = ["avis", "sig"];     // les autres se traitent dans le carnet de Corantin
@@ -182,6 +209,7 @@ async function api(req, env, url) {
     await env.DB.prepare("UPDATE contributions SET statut = ?, decide = ?, contenu = ? WHERE id = ?").bind(statut, maintenant(), JSON.stringify(x), +mod[1]).run();
     return json({ ok: true, statut });
   }
+  if (p === "/api/sorties" || p.startsWith("/api/sorties/")) return sorties(req, env, p);
   /* ---------- Administration (adresses listées dans MODERATION) ---------- */
   if (p.startsWith("/api/admin/")) {
     const c = await compteConnecte(req, env);
@@ -193,6 +221,8 @@ async function api(req, env, url) {
     if (!c) return json({ erreur: "Connecte-toi d'abord." }, 401);
     await env.DB.batch([
       env.DB.prepare("DELETE FROM sessions WHERE compte_id = ?").bind(c.id),
+      env.DB.prepare("DELETE FROM inscriptions WHERE compte_id = ? OR sortie_id IN (SELECT id FROM sorties WHERE compte_id = ?)").bind(c.id, c.id),
+      env.DB.prepare("DELETE FROM sorties WHERE compte_id = ?").bind(c.id),   // ses sorties et ses demandes partent avec lui
       env.DB.prepare("UPDATE contributions SET compte_id = NULL WHERE compte_id = ?").bind(c.id),   // les avis publiés restent, sous leur seul pseudo
       env.DB.prepare("DELETE FROM comptes WHERE id = ?").bind(c.id),
     ]);
@@ -204,6 +234,20 @@ async function api(req, env, url) {
 /* ---------- Administration : tout voir, corriger, retirer, supprimer, bloquer, sauvegarder ---------- */
 const STATUTS = ["attente", "publiee", "refusee", "traitee", "retiree"];
 async function admin(req, env, p, url) {
+  if (p === "/api/admin/sorties" && req.method === "GET") {
+    const st = url.searchParams.get("statut") || "attente";
+    const r = await env.DB.prepare(`SELECT s.*, c.pseudo, c.carnet, (SELECT COUNT(*) FROM inscriptions i WHERE i.sortie_id = s.id AND i.statut = 'acceptee') AS acceptes
+      FROM sorties s JOIN comptes c ON c.id = s.compte_id WHERE ${st === "tout" ? "1 = 1" : "s.statut = ?"} ORDER BY s.date_debut DESC LIMIT 500`).bind(...(st === "tout" ? [] : [st])).all();
+    return json({ sorties: r.results.map(s => ({ id: s.id, cabId: s.cab_id, cabNom: s.cab_nom, debut: s.date_debut, fin: s.date_fin, places: s.places, niveau: s.niveau,
+      texte: s.texte, statut: s.statut, acceptes: s.acceptes, auteur: profilPublic(s), signalements: JSON.parse(s.signalements || "[]").map(x => ({ motif: x.motif, date: x.date })), cree: s.cree })) });
+  }
+  const ms = p.match(/^\/api\/admin\/sorties\/(\d+)$/);
+  if (ms && req.method === "POST") {
+    let d = {}; try { d = await req.json(); } catch {}
+    if (!["ouverte", "refusee", "retiree"].includes(d.statut)) return json({ erreur: "Statut inconnu." }, 400);
+    await env.DB.prepare("UPDATE sorties SET statut = ?, maj = ? WHERE id = ?").bind(d.statut, maintenant(), +ms[1]).run();
+    return json({ ok: true });
+  }
   if (p === "/api/admin/contributions" && req.method === "GET") {
     const st = url.searchParams.get("statut") || "publiee";
     const r = st === "tout"
@@ -271,8 +315,9 @@ async function admin(req, env, p, url) {
   if (p === "/api/admin/sauvegarde" && req.method === "GET") {
     const x = await env.DB.prepare("SELECT * FROM contributions ORDER BY id").all();
     const c = await env.DB.prepare("SELECT id, pseudo, email, role, carnet, cree, vu FROM comptes ORDER BY id").all();
+    const so = await env.DB.prepare("SELECT * FROM sorties ORDER BY id").all(), ins = await env.DB.prepare("SELECT * FROM inscriptions ORDER BY id").all();
     const corps = JSON.stringify({ version: 1, date: maintenant(), contributions: x.results.map(r => ({ ...r, contenu: JSON.parse(r.contenu) })),
-      comptes: c.results.map(r => ({ ...r, carnet: JSON.parse(r.carnet || "{}") })) }, null, 1);
+      comptes: c.results.map(r => ({ ...r, carnet: JSON.parse(r.carnet || "{}") })), sorties: so.results, inscriptions: ins.results }, null, 1);
     return new Response(corps, { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store",
       "Content-Disposition": `attachment; filename="cabanes-sauvegarde-${maintenant().slice(0, 10)}.json"` } });
   }
@@ -442,3 +487,129 @@ const page = msg => new Response(
   { status: 400, headers: { "Content-Type": "text/html; charset=utf-8" } });
 
 export { nettoyerCarnet, masquer, nettoyerContrib };
+
+/* ---------- Sorties partagées : trouver des compagnons pour une nuit en cabane ----------
+   Règles (CLAUDE.md, règle 3) : entre particuliers, sans guide payant, réservées aux majeurs, coordonnées révélées seulement
+   après accord, chaque annonce relue par la modération avant d'être visible. La liste n'est visible que des membres connectés :
+   on ne publie pas à tout le monde qui dort où et quand. */
+const SORTIE_PLACES_MAX = 8, SORTIE_JOURS_MAX = 14, SORTIES_ACTIVES_MAX = 3;
+const NIVEAUX_SORTIE = ["Tranquille", "Sportif", "Montagnard confirmé"];
+const jourIso = (t = Date.now()) => new Date(t).toISOString().slice(0, 10);
+const estJour = v => /^\d{4}-\d{2}-\d{2}$/.test(v || "") && !isNaN(Date.parse(v + "T12:00:00Z"));
+function profilPublic(row) {
+  let k = {}; try { k = JSON.parse(row.carnet || "{}"); } catch {}
+  return { pseudo: row.pseudo || k.pseudo || "Randonneur", titre: String(k.titre || "").slice(0, 80),
+    photo: /^data:image\/jpeg;base64,/.test(k.photo || "") ? k.photo : "", vitrine: Array.isArray(k.vitrine) ? k.vitrine.slice(0, 3) : [] };
+}
+async function lireSortie(env, id) {
+  return env.DB.prepare("SELECT s.*, c.pseudo, c.carnet FROM sorties s JOIN comptes c ON c.id = s.compte_id WHERE s.id = ?").bind(id).first();
+}
+async function inscriptionsDe(env, ids) {
+  if (!ids.length) return [];
+  const r = await env.DB.prepare(`SELECT i.*, c.pseudo, c.carnet FROM inscriptions i JOIN comptes c ON c.id = i.compte_id
+    WHERE i.sortie_id IN (${ids.map(() => "?").join(",")}) ORDER BY i.id`).bind(...ids).all();
+  return r.results;
+}
+function vueSortie(s, ins, moi) {
+  const acceptes = ins.filter(i => i.sortie_id === s.id && i.statut === "acceptee");
+  const auteur = moi && s.compte_id === moi.id, mienne = moi ? ins.find(i => i.sortie_id === s.id && i.compte_id === moi.id) : null;
+  const v = { id: s.id, cabId: s.cab_id, cabNom: s.cab_nom, debut: s.date_debut, fin: s.date_fin, places: s.places, niveau: s.niveau || "",
+    texte: s.texte, statut: s.statut, complet: acceptes.length >= s.places, acceptes: acceptes.length,
+    auteur: profilPublic(s), participants: acceptes.map(profilPublic), estAuteur: !!auteur, cree: s.cree };
+  if (mienne) v.maDemande = { id: mienne.id, statut: mienne.statut, message: mienne.message };
+  // les coordonnées : l'auteur voit celles des personnes qu'il a acceptées, une personne acceptée voit celles de l'auteur
+  if (mienne && mienne.statut === "acceptee") v.contactAuteur = s.contact;
+  if (auteur) {
+    v.contact = s.contact; v.signalements = 0;
+    v.demandes = ins.filter(i => i.sortie_id === s.id && i.statut !== "retiree").map(i => ({ id: i.id, statut: i.statut, message: i.message, cree: i.cree,
+      profil: profilPublic(i), contact: i.statut === "acceptee" ? i.contact : "" }));
+  }
+  return v;
+}
+async function sorties(req, env, p) {
+  const moi = await compteConnecte(req, env);
+  if (!moi) return json({ erreur: "Connecte-toi pour voir et proposer des sorties partagées." }, 401);
+  const lire = async () => { const t = await req.text(); if (t.length > 6000) return null; try { return JSON.parse(t); } catch { return null; } };
+  const s = (v, n) => String(v ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, n);
+  const auj = jourIso();
+  // la liste : annonces validées et à venir, plus les miennes et celles où j'ai demandé une place
+  if (p === "/api/sorties" && req.method === "GET") {
+    const r = await env.DB.prepare(`SELECT s.*, c.pseudo, c.carnet FROM sorties s JOIN comptes c ON c.id = s.compte_id
+      WHERE s.date_fin >= ? AND (s.statut = 'ouverte' OR s.compte_id = ? OR s.id IN (SELECT sortie_id FROM inscriptions WHERE compte_id = ?))
+      ORDER BY s.date_debut, s.id LIMIT 300`).bind(auj, moi.id, moi.id).all();
+    const ins = await inscriptionsDe(env, r.results.map(x => x.id));
+    return json({ sorties: r.results.map(x => vueSortie(x, ins, moi)) });
+  }
+  if (p === "/api/sorties" && req.method === "POST") {
+    if (moi.role === "bloque") return json({ erreur: "Ton compte ne peut plus rien publier." }, 403);
+    const d = await lire(); if (!d) return json({ erreur: "Annonce illisible." }, 400);
+    if (d.majeur !== true || d.entreParticuliers !== true) return json({ erreur: "Les sorties partagées sont réservées aux majeurs, entre particuliers, sans guide payant." }, 400);
+    const x = { cab_id: s(d.cabId, 60).replace(/[^\w-]/g, ""), cab_nom: s(d.cabNom, 120), debut: s(d.debut, 10), fin: s(d.fin || d.debut, 10),
+      places: Math.round(+d.places), niveau: NIVEAUX_SORTIE.includes(d.niveau) ? d.niveau : "", texte: s(d.texte, 1500), contact: s(d.contact, 160) };
+    if (!x.cab_id || !x.cab_nom) return json({ erreur: "Choisis la cabane." }, 400);
+    if (!estJour(x.debut) || !estJour(x.fin) || x.debut < auj || x.fin < x.debut) return json({ erreur: "Les dates ne vont pas : la sortie doit être à venir." }, 400);
+    if ((Date.parse(x.fin) - Date.parse(x.debut)) / 864e5 > SORTIE_JOURS_MAX) return json({ erreur: `Une sortie dure ${SORTIE_JOURS_MAX} jours au plus.` }, 400);
+    if (!(x.places >= 1 && x.places <= SORTIE_PLACES_MAX)) return json({ erreur: `Cherche entre 1 et ${SORTIE_PLACES_MAX} personnes.` }, 400);
+    if (x.texte.length < 20) return json({ erreur: "Présente la sortie en quelques phrases (20 caractères au moins)." }, 400);
+    if (x.contact.length < 4) return json({ erreur: "Indique comment te joindre : il ne sera montré qu'aux personnes que tu acceptes." }, 400);
+    const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM sorties WHERE compte_id = ? AND date_fin >= ? AND statut IN ('attente', 'ouverte')").bind(moi.id, auj).first();
+    if (n.n >= SORTIES_ACTIVES_MAX) return json({ erreur: `${SORTIES_ACTIVES_MAX} annonces à venir au plus par personne.` }, 429);
+    const t = maintenant();
+    await env.DB.prepare(`INSERT INTO sorties (compte_id, cab_id, cab_nom, date_debut, date_fin, places, niveau, texte, contact, statut, cree, maj)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'attente', ?, ?)`).bind(moi.id, x.cab_id, x.cab_nom, x.debut, x.fin, x.places, x.niveau, x.texte, x.contact, t, t).run();
+    const id = (await env.DB.prepare("SELECT MAX(id) AS id FROM sorties WHERE compte_id = ?").bind(moi.id).first()).id;
+    return json({ ok: true, id });
+  }
+  const m = p.match(/^\/api\/sorties\/(\d+)(?:\/(demande|annuler|signaler|demandes\/(\d+)))?$/);
+  if (!m || req.method !== "POST" && req.method !== "DELETE") return json({ erreur: "Adresse inconnue." }, 404);
+  const so = await lireSortie(env, +m[1]);
+  if (!so || (so.statut !== "ouverte" && so.compte_id !== moi.id)) return json({ erreur: "Sortie introuvable." }, 404);
+  const t = maintenant();
+  // demander une place (ou retirer sa demande)
+  if (m[2] === "demande") {
+    if (req.method === "DELETE") {
+      await env.DB.prepare("UPDATE inscriptions SET statut = 'retiree', maj = ? WHERE sortie_id = ? AND compte_id = ?").bind(t, so.id, moi.id).run();
+      return json({ ok: true });
+    }
+    if (moi.role === "bloque") return json({ erreur: "Ton compte ne peut plus rien publier." }, 403);
+    if (so.compte_id === moi.id) return json({ erreur: "C'est ta propre sortie." }, 400);
+    if (so.statut !== "ouverte" || so.date_fin < auj) return json({ erreur: "Cette sortie n'accepte plus de demandes." }, 409);
+    const d = await lire(); if (!d) return json({ erreur: "Demande illisible." }, 400);
+    if (d.majeur !== true) return json({ erreur: "Les sorties partagées sont réservées aux majeurs." }, 400);
+    const message = s(d.message, 800), contact = s(d.contact, 160);
+    if (message.length < 10) return json({ erreur: "Présente-toi en une ou deux phrases." }, 400);
+    if (contact.length < 4) return json({ erreur: "Indique comment te joindre : seul l'auteur le verra, s'il t'accepte." }, 400);
+    const acc = await env.DB.prepare("SELECT COUNT(*) AS n FROM inscriptions WHERE sortie_id = ? AND statut = 'acceptee'").bind(so.id).first();
+    if (acc.n >= so.places) return json({ erreur: "La sortie est complète." }, 409);
+    const deja = await env.DB.prepare("SELECT id FROM inscriptions WHERE sortie_id = ? AND compte_id = ?").bind(so.id, moi.id).first();
+    if (deja) await env.DB.prepare("UPDATE inscriptions SET message = ?, contact = ?, statut = 'attente', maj = ? WHERE id = ?").bind(message, contact, t, deja.id).run();
+    else await env.DB.prepare("INSERT INTO inscriptions (sortie_id, compte_id, message, contact, statut, cree, maj) VALUES (?, ?, ?, ?, 'attente', ?, ?)")
+      .bind(so.id, moi.id, message, contact, t, t).run();
+    return json({ ok: true });
+  }
+  if (m[2] === "signaler") {
+    const d = await lire() || {};
+    const sig = JSON.parse(so.signalements || "[]").filter(x => x.compte !== moi.id).concat([{ compte: moi.id, motif: s(d.motif, 300), date: t }]).slice(-20);
+    await env.DB.prepare("UPDATE sorties SET signalements = ? WHERE id = ?").bind(JSON.stringify(sig), so.id).run();
+    return json({ ok: true });
+  }
+  if (so.compte_id !== moi.id) return json({ erreur: "Seul l'auteur de la sortie peut faire cela." }, 403);
+  if (m[2] === "annuler") {
+    await env.DB.prepare("UPDATE sorties SET statut = 'annulee', maj = ? WHERE id = ?").bind(t, so.id).run();
+    return json({ ok: true });
+  }
+  if (m[3]) {   // l'auteur accepte ou refuse une demande
+    const d = await lire() || {};
+    const i = await env.DB.prepare("SELECT * FROM inscriptions WHERE id = ? AND sortie_id = ?").bind(+m[3], so.id).first();
+    if (!i || i.statut === "retiree") return json({ erreur: "Demande introuvable." }, 404);
+    if (d.decision === "accepter") {
+      const acc = await env.DB.prepare("SELECT COUNT(*) AS n FROM inscriptions WHERE sortie_id = ? AND statut = 'acceptee'").bind(so.id).first();
+      if (i.statut !== "acceptee" && acc.n >= so.places) return json({ erreur: "Toutes les places sont prises." }, 409);
+      await env.DB.prepare("UPDATE inscriptions SET statut = 'acceptee', maj = ? WHERE id = ?").bind(t, i.id).run();
+    } else if (d.decision === "refuser") {
+      await env.DB.prepare("UPDATE inscriptions SET statut = 'refusee', maj = ? WHERE id = ?").bind(t, i.id).run();
+    } else return json({ erreur: "Décision inconnue." }, 400);
+    return json({ ok: true });
+  }
+  return json({ erreur: "Adresse inconnue." }, 404);
+}
