@@ -985,3 +985,11 @@ svg.profil .curseur .bt{fill:#F4EDDF;font:700 11px "Nunito Sans",sans-serif}
 .so-mini span{color:var(--muted);font-size:13px}
 .mod.signalee{border-color:var(--rouge)}
 @media (max-width:760px){ .so-h{grid-template-columns:auto 1fr} .so-jauge{grid-column:1 / -1;justify-items:start;grid-template-columns:auto auto;align-items:center;display:grid} }
+
+/* Filtres : nombre de cabanes par choix */
+.fsec .chip .n{margin-left:5px;font-size:11px;font-weight:800;opacity:.6}
+.fsec .chip.on .n{opacity:.85}
+.coup-oeil{display:flex;flex-wrap:wrap;gap:6px 14px;margin:0 0 12px;font-size:14px;color:var(--ink-2,var(--ink))}
+.coup-oeil svg{width:17px;height:17px;color:var(--or)}
+button.ct-lien{border:0;font:inherit;cursor:pointer;text-align:left;width:100%}
+button.ct-lien:focus-visible{outline:2px solid var(--or);outline-offset:2px}
