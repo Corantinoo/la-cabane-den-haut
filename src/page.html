@@ -148,7 +148,7 @@
                   </div>
                 </div>
                 <div class="fsec"><h4>Indispensables</h4><div class="chips" id="fEquip"></div></div>
-                <div class="fsec"><h4>Saison recommandée</h4><div class="chips" id="fSaisons"></div></div>
+                <div class="fsec"><h4>Saison conseillée</h4><div class="chips" id="fSaisons"></div></div>
                 <div class="fsec"><h4>À éviter</h4><div class="chips" id="fEviter"></div></div>
                 <div class="fsec"><h4>Massif</h4><div class="mm"><select id="fMassif" aria-label="Massif"></select></div></div>
                 <p class="fnote">Une cabane sans l'information demandée est masquée par le filtre.</p>
@@ -248,7 +248,7 @@
               </fieldset>
               <fieldset><legend>Équipements et environnement</legend><div class="ckgrid" id="f-equip"></div></fieldset>
               <fieldset><legend>Points d'attention</legend><div class="ckgrid" id="f-warn"></div></fieldset>
-              <fieldset><legend>Saisons recommandées</legend><div class="ckgrid" id="f-saisons"></div></fieldset>
+              <fieldset><legend>Saisons conseillées</legend><div class="ckgrid" id="f-saisons"></div></fieldset>
               <fieldset id="fsCrit">
                 <legend>Notes détaillées</legend>
                 <div class="critrow"><strong>Mon ressenti global</strong><span id="f-ressenti"></span></div>
@@ -412,10 +412,25 @@
                     <label><input type="checkbox" value="Eau à proximité">Eau à proximité</label>
                     <label><input type="checkbox" value="Matelas">Matelas</label>
                     <label><input type="checkbox" value="Table et bancs">Table et bancs</label>
-                    <label><input type="checkbox" value="Ouverte l'hiver">Ouverte l'hiver</label>
-                    <label><input type="checkbox" value="Berger l'été">Berger l'été</label>
                   </div>
-                  <div class="f" style="max-width:220px"><label for="p-places">Places pour dormir</label><input id="p-places" type="number" min="0" inputmode="numeric" placeholder="6"></div>
+                  <div class="row">
+                    <div class="f"><label for="p-places">Places pour dormir</label><input id="p-places" type="number" min="0" inputmode="numeric" placeholder="6"></div>
+                    <div class="f"><label for="p-ouverture">Ouverture</label><select id="p-ouverture">
+                      <option value="">Je ne sais pas</option>
+                      <option value="Toujours ouvert">Ouverte toute l'année</option>
+                      <option value="Pastorale partagée">Pastorale : une partie reste libre quand le berger est là</option>
+                      <option value="Pastorale hors estive">Pastorale : libre hors estive seulement</option>
+                      <option value="Partie hiver ouverte">Gardée en saison, local d'hiver ouvert le reste de l'année</option>
+                      <option value="Fermé hors saison">Gardée en saison, fermée le reste de l'année</option>
+                    </select></div>
+                  </div>
+                  <div class="f"><span class="lab">Saisons conseillées</span><div class="choix" id="p-saisons">
+                    <label><input type="checkbox" value="toutes">Toutes saisons</label>
+                    <label><input type="checkbox" value="printemps">Printemps</label>
+                    <label><input type="checkbox" value="ete">Été</label>
+                    <label><input type="checkbox" value="automne">Automne</label>
+                    <label><input type="checkbox" value="hiver">Hiver</label>
+                  </div></div>
                 </fieldset>
               </div>
 
