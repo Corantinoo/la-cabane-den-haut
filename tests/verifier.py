@@ -439,6 +439,25 @@ async def main():
         ok("avec 1 photo" in await pg.evaluate("document.getElementById('partOk').textContent"), "le message de confirmation compte la photo envoyée")
         ok(not errs, "aucune erreur JavaScript" + (f" : {errs[:3]}" if errs else ""))
         await ctx.close()
+        print("Hors ligne")
+        ctx = await b.new_context(viewport={"width": 1366, "height": 820})
+        await bloquer_exterieur(ctx, base)
+        pg, errs = await ctx.new_page(), []
+        pg.on("pageerror", lambda e: errs.append(str(e)))
+        await pg.goto(base + "index.html"); await pg.wait_for_timeout(800)
+        actif = await pg.evaluate("navigator.serviceWorker ? Promise.race([navigator.serviceWorker.ready.then(r => !!r.active), new Promise(r => setTimeout(() => r(false), 4000))]) : false")
+        ok(actif, "hors ligne : le site s'enregistre dans le navigateur")
+        await pg.reload(); await pg.wait_for_timeout(800)   # la page passe une fois par le service worker, qui la garde
+        await ctx.set_offline(True)
+        try:
+            await pg.reload(); await pg.wait_for_timeout(1200)
+            n = await pg.evaluate("document.querySelectorAll('#list .card').length")
+            ok(n > 0 and await pg.is_visible("#bandeauHorsLigne"), f"hors ligne : sans réseau, la page et ses {n} cabanes restent lisibles, avec un bandeau")
+        except Exception as e:
+            ok(False, f"hors ligne : la page ne se recharge pas sans réseau ({e})")
+        await ctx.set_offline(False)
+        ok(not errs, "aucune erreur JavaScript" + (f" : {errs[:3]}" if errs else ""))
+        await ctx.close()
         print("Écran d'accueil (panorama 3D)")
         for nom, vue in [("bureau", {"width": 1366, "height": 820}), ("mobile", {"width": 390, "height": 800})]:
             ctx = await b.new_context(viewport=vue, is_mobile=nom == "mobile", has_touch=nom == "mobile")

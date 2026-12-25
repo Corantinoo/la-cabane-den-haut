@@ -84,7 +84,7 @@ def main():
         shutil.copytree(photos, dist / "photos")
     if (RACINE / "public/relief").exists():   # altitudes de l'écran d'accueil (chargées par lui seul)
         shutil.copytree(RACINE / "public/relief", dist / "relief")
-    for f in ("_headers", "robots.txt", "confidentialite.html"):
+    for f in ("_headers", "robots.txt", "confidentialite.html", "sw.js"):
         if (RACINE / "public" / f).exists():
             shutil.copy(RACINE / "public" / f, dist / f)
     taille = (dist / "index.html").stat().st_size

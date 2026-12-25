@@ -275,6 +275,8 @@ function migrer(c){
   }
   /* v5 : une cabane de berger « toujours ouverte » devient « pastorale, partie libre » (une seule fois : un choix fait ensuite est respecté) */
   if (c.v5 !== 1){ if (c.ouverture === "Toujours ouvert" && (c.berger || c.type === "Cabane pastorale")) c.ouverture = "Pastorale partagée"; c.v5 = 1; }
+  /* v6 : une cabane de berger notée « partie hiver ouverte » n'est pas un refuge gardé : une partie reste libre */
+  if (c.v6 !== 1){ if (c.ouverture === "Partie hiver ouverte" && c.type === "Cabane pastorale") c.ouverture = "Pastorale partagée"; c.v6 = 1; }
   if (!OPTIONS.ouverture.includes(c.ouverture)) c.ouverture = "Inconnu";
   return c;
 }
@@ -451,6 +453,7 @@ $("#fTypes").innerHTML = OPTIONS.type.map(t => `<button type="button" class="chi
 $("#fEquip").innerHTML = chipsHtml(F_EQUIP, "e");
 $("#fSaisons").innerHTML = chipsHtml([["toutes","Toutes saisons"], ...SAISONS], "s");
 $("#fEviter").innerHTML = chipsHtml(F_EVITER, "v");
+compterFiltres();
 $("#fDiffMax").innerHTML = `<option value="">Peu importe</option>` + DIFF.map(d => `<option>${d}</option>`).join("");
 const toggleArr = (arr, v) => arr.includes(v) ? arr.filter(x=>x!==v) : [...arr, v];
 $("#fpanel").addEventListener("click", e => {
@@ -470,8 +473,15 @@ BIND.forEach(([sel, k, isNum, vide]) => $(sel).addEventListener("input", e => {
   const v = e.target.value; filtre[k] = isNum ? (num(v) ?? vide) : v;
   clearTimeout(fT); fT = setTimeout(() => { sauverFiltre(); syncFiltresUI(false); rendre(); }, 120);
 }));
+function compterFiltres(){
+  const pose = (sel, test) => document.querySelectorAll(sel).forEach(b => { const n = cabanes.filter(c => test(b, c)).length;
+    if (!b.dataset.lab) b.dataset.lab = b.textContent; b.innerHTML = `${esc(b.dataset.lab)} <span class="n">${n}</span>`; b.hidden = modePartage && !n && !b.classList.contains("on"); });
+  pose("#fTypes .chip", (b, c) => c.type === b.dataset.t);
+  pose("#fEquip .chip", (b, c) => { const d = F_EQUIP.find(x => x[0] === b.dataset.e); return d ? d[2](c) : false; });
+  pose("#fSaisons .chip", (b, c) => b.dataset.s === "toutes" ? toutesSaisons(c) : c.saisons.includes(b.dataset.s));
+}
 function syncFiltresUI(champs=true){
-  const f = filtre;
+  const f = filtre; if (!modePartage) compterFiltres();
   document.querySelectorAll("#fTypes .chip").forEach(b => b.classList.toggle("on", f.types.includes(b.dataset.t)));
   document.querySelectorAll("#fEquip .chip").forEach(b => b.classList.toggle("on", f.equip.includes(b.dataset.e)));
   document.querySelectorAll("#fSaisons .chip").forEach(b => b.classList.toggle("on", f.saisons.includes(b.dataset.s)));
@@ -845,6 +855,7 @@ function rendreDetail(){
     </div>
     <div class="fiche-onglets" role="tablist" aria-label="Rubriques de la fiche">${ONGLETS.map(([k, l]) => `<button type="button" role="tab" id="fot-${k}" data-fong="${k}" aria-controls="fo-${k}" aria-selected="${ficheOnglet === k}" tabindex="${ficheOnglet === k ? 0 : -1}">${l}</button>`).join("")}</div>
     ${panneau("essentiel", `
+      ${feats(c) ? `<div class="feats coup-oeil" aria-label="En un coup d'œil">${feats(c)}</div>` : ""}
       ${blocNote}
       ${modePartage && c.verif_desc ? `<div class="enbref"><h4>En bref</h4><p>${esc(c.verif_desc)}</p>
         <p class="src">D'après ${esc(c.verif_source || "les fiches publiques")} et les avis des randonneurs${c.verif_releve && moisVerif(c.verif_releve.date) ? `, jusqu'à ${moisVerif(c.verif_releve.date)}` : ""}.</p></div>` : ""}
@@ -1502,7 +1513,7 @@ function rendreClassement(){
   $("#clTypes").innerHTML = types.length > 1 ? `<button type="button" class="chip${clTypes.length?"":" on"}" data-clt="">Tous les types</button>` + types.map(t => `<button type="button" class="chip${clTypes.includes(t)?" on":""}" data-clt="${esc(t)}">${esc(t)}</button>`).join("") : "";
   $("#clTri").value = clTri;
   $("#clIntro").textContent = modePartage
-    ? `Les cabanes les mieux notées du carnet. Pour l'instant, une seule voix compte : celle de ${OUVREUR}, qui a testé ces cabanes. Les notes des randonneurs s'ajouteront quand les comptes arriveront.`
+    ? `Les cabanes les mieux notées. La note réunit celle de ${OUVREUR}, qui les a testées, et les avis des randonneurs, relus un à un avant publication.`
     : "Ton classement personnel : tes cabanes faites selon ton ressenti, ou tes envies pour les cabanes à faire.";
   $("#clNote").textContent = modePartage ? "Seules les cabanes déjà notées apparaissent ici. Plus tard, il faudra quelques avis pour entrer au classement, pour qu'une seule note enthousiaste ne propulse pas une cabane en tête." : "";
 
@@ -1757,6 +1768,17 @@ function ajouterDepuisRI(id){
   setPlacement(false);
   toast("Complète la fiche puis enregistre");
 }
+
+/* ================= Hors ligne =================
+   Le site public se garde dans le navigateur (public/sw.js) : sans réseau, les fiches restent lisibles. */
+if (modePartage && "serviceWorker" in navigator && /^https?:$/.test(location.protocol)) addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
+function majHorsLigne(annonce){
+  document.body.classList.toggle("hors-ligne", !navigator.onLine);
+  const b = $("#bandeauHorsLigne"); if (b) b.hidden = navigator.onLine;
+  if (annonce) toast(navigator.onLine ? "De retour en ligne" : "Hors ligne : tu lis la version gardée lors de ta dernière visite. Carte, météo et comptes reviendront avec le réseau.", 5000);
+}
+addEventListener("online", () => majHorsLigne(true)); addEventListener("offline", () => majHorsLigne(true));
+majHorsLigne(false);
 
 /* ================= Mode jour / nuit =================
    Par défaut le site suit le réglage de l'appareil ; le bouton force l'un ou l'autre, retenu dans ce navigateur. */
@@ -2069,7 +2091,7 @@ document.querySelector("label[for=impJson]").addEventListener("keydown", e => { 
 
 /* ================= Démarrage ================= */
 /* ================= Coin culture et info du jour ================= */
-const VERSION = "1.3 · novembre 2026";
+const VERSION = "1.4 · décembre 2026";
 const jourNum = () => { const d = new Date(); return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };
 /* Un texte différent chaque jour, dans un ordre mélangé (pas tous les textes d'un même thème à la suite) */
 const pgcd = (a, b) => b ? pgcd(b, a % b) : a;
@@ -3139,7 +3161,8 @@ function contactsHtml(){
   const carte = (href, ic, t, sous) => href
     ? `<a class="ct-lien" href="${esc(href)}" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#${ic}"/></svg><span><b>${t}</b><small>${esc(sous)}</small></span></a>`
     : `<span class="ct-lien off"><svg aria-hidden="true"><use href="#${ic}"/></svg><span><b>${t}</b><small>Bientôt</small></span></span>`;
-  return `<div class="ct-liens">${carte(SITE.contact ? "mailto:" + SITE.contact : "", "i-mail", "E-mail", SITE.contact || "")}${RESEAUX.filter(([k]) => L[k] || ["discord","instagram"].includes(k)).map(([k,t,ic,sous]) => carte(L[k], ic, t, sous)).join("")}</div>
+  const sorties_ = modePartage ? `<button class="ct-lien" type="button" data-page="sorties"><svg aria-hidden="true"><use href="#i-groupe"/></svg><span><b>Sorties partagées</b><small>Trouver des compagnons</small></span></button>` : "";
+  return `<div class="ct-liens">${carte(SITE.contact ? "mailto:" + SITE.contact : "", "i-mail", "E-mail", SITE.contact || "")}${sorties_}${RESEAUX.filter(([k]) => L[k] || (!modePartage && ["discord","instagram"].includes(k))).map(([k,t,ic,sous]) => carte(L[k], ic, t, sous)).join("")}</div>
     ${rien && !modePartage ? `<p class="hint">Tes coordonnées s'ajoutent dans « Données », puis « Préparer la version en ligne ».</p>` : ""}`;
 }
 const MENTION = "Ce site est dédié à la communauté des randonneurs, aux amoureux de la montagne et de ses merveilles. S'il venait à être fréquenté par beaucoup trop de monde, ou par des personnes malveillantes à l'égard de ces lieux et de ces montagnes, je me verrais obligé de le fermer.";
@@ -3160,13 +3183,14 @@ function rendreApropos(){
       <section class="carte-box ap-c"><h3>Comment ça marche</h3>
         <ol class="ap-steps"><li><b>Filtre</b> la carte selon tes envies : cheminée, eau, hiver, altitude, durée d'accès.</li>
         <li><b>Ouvre une fiche</b> : photo, équipement, état constaté, avis, météo à l'altitude de la cabane, itinéraire, vue 3D.</li>
+        <li><b>Pars à plusieurs</b> : les sorties partagées pour trouver des compagnons de cabane, entre particuliers.</li>
         <li><b>Participe</b> : propose une cabane, signale un état, donne ton avis ou envoie un texte pour le coin culture. Tout est relu avant publication.</li></ol></section>
       <section class="carte-box ap-c"><h3>Contact et communauté</h3>${contactsHtml()}</section>
       <section class="carte-box ap-c ap-guide"><h3>Tu débutes ?</h3>
         <p>Avant ta première nuit en cabane, prends cinq minutes pour lire le guide du bon randonneur : préparer sa sortie, son sac, et revenir en forme.</p>
         <button class="btn primary" type="button" data-page="guide">Lire le guide</button></section>
       <section class="carte-box ap-c"><h3>${modePartage ? "Ton propre carnet" : "Publier le site"}</h3>
-        ${modePartage ? `<p>Tu peux tenir ton carnet personnel de cabanes dans ce navigateur : noter tes sorties, tes envies, tes photos. Ouvre le menu « Données », puis « Ouvrir mon carnet ».</p>`
+        ${modePartage ? `<p>Dans Mon carnet : tes favoris, tes tracés, tes médailles et ta photo. Connecte-toi avec Google pour les retrouver sur tous tes appareils et rejoindre les sorties partagées.</p><button class="btn soft" type="button" data-page="profil">Ouvrir Mon carnet</button>`
         : `<ul><li>Écris le « mot de l'auteur » des cabanes avec tes propres mots.</li><li>Relis les contributions reçues dans « À relire ».</li><li>Menu « Données », puis « Préparer la version en ligne » : tu obtiens <b>index.html</b>, à déposer chez ton hébergeur à chaque mise à jour.</li></ul>`}</section>
     </div>
     <div class="ap-legal">
@@ -3218,7 +3242,7 @@ function bienvenue(){
     <ul class="etapes">
       <li><b class="n">1</b><span><b>Filtre</b> selon tes envies : cheminée, bois, eau, ouverte l'hiver, altitude, durée d'accès…</span></li>
       <li><b class="n">2</b><span><b>Ouvre une fiche</b> : ce qu'on trouve sur place, l'état constaté, la météo à l'altitude de la cabane, l'itinéraire depuis ton point de départ.</span></li>
-      <li><b class="n">3</b><span>${modePartage ? "<b>Participe</b> : propose une cabane qui mérite sa place, ou signale l'état d'une cabane après ton passage." : "<b>Ajoute tes cabanes</b> : clique sur « Ajouter une cabane », ou pioche dans refuges.info, puis note tes sorties."}</span></li>
+      <li><b class="n">3</b><span>${modePartage ? "<b>Participe</b> : donne ton avis, signale l'état d'une cabane après ton passage, ou trouve des compagnons dans les <b>sorties partagées</b>." : "<b>Ajoute tes cabanes</b> : clique sur « Ajouter une cabane », ou pioche dans refuges.info, puis note tes sorties."}</span></li>
     </ul>
     <p class="hint">Les infos sont indicatives : vérifie toujours l'état de la cabane et les conditions avant de partir. Ces lieux sont fragiles, laisse-les comme tu aimerais les trouver.</p>`;
   const act = $("#bienvenueActions");

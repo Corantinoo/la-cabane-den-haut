@@ -32,16 +32,18 @@ Le site est **une seule page HTML autonome**, assemblée par `build.py` dans cet
 | `data/publie.json` | les cabanes publiées (produit par `tools/importer_publication.py`, ne pas éditer à la main) |
 | `data/site.json` | auteur, adresse de contact, formulaire, réseaux sociaux (modifiable) |
 | `data/photos/` | photos publiées, servies à côté de la page |
-| `public/` | fichiers copiés tels quels dans dist/ (`_headers` Cloudflare, `robots.txt`) |
-| `worker/index.js` | le petit serveur Cloudflare : sert dist/ et, sous `/api/`, les comptes (connexion avec Google, carnet synchronisé). Testé par `tests/serveur.test.mjs` |
+| `public/` | fichiers copiés tels quels dans dist/ (`_headers` Cloudflare, `robots.txt`, `confidentialite.html`, `sw.js` : le site hors ligne) |
+| `worker/index.js` | le petit serveur Cloudflare : sert dist/ et, sous `/api/`, les comptes (connexion avec Google, carnet synchronisé), les contributions, les photos (R2), l'administration et les sorties partagées (`/api/sorties`). Testé par `tests/serveur.test.mjs` |
 
 Deux modes dans le même code : **carnet** (outil perso de Corantin, données en localStorage + IndexedDB)
 et **public** (`modePartage`, `body.partage`, données lues dans `<script id="donneesPartagees">`). `P(perso, pub)` choisit le libellé.
-Navigation par l'ancre : `#carte`, `#classement`, `#culture`, `#guide`, `#participer`, `#profil`, `#apropos`, `#c=<id de cabane>`.
+Navigation par l'ancre : `#carte`, `#sorties`, `#classement`, `#culture`, `#guide`, `#participer`, `#profil`, `#apropos`, `#c=<id de cabane>`.
 
 Repères dans `app.js` : `SITE` (configuration), `rendreDetail` (fiche), `rendreClassement`, `rendreCulture`, `rendreInfoJour`,
 `PART`/`envoyerPart` (Participer), `lireCode` (« À relire », codes `LBT1:…:LBT`), `MEDAILLES`/`rendreProfil`, `rendreGuide`,
-`rendreApropos`, `ouvrir3D` (MapLibre chargé à la demande), `demarrer`.
+`rendreApropos`, `ouvrir3D` (MapLibre chargé à la demande), `demarrer`, `OUVERTURE`/`toutesSaisons` (ouverture et saisons),
+`choisirOnglet`/`sacHtml`/`voisinesHtml` (rubriques de la fiche), `rendreSorties`/`sortieCarte`/`rendreSortiesFiche` (sorties partagées).
+Le retour d'expérience de décembre 2026 (`docs/rex-decembre-2026.md`) dit ce qui manque encore.
 
 ## Règles à ne jamais casser
 
